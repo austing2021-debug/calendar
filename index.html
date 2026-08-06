@@ -27,7 +27,6 @@
         .is-today { box-shadow: inset 0 0 0 2px #4F97E9; }
         .calendar-cell:hover:not(.is-today) { box-shadow: inset 0 0 0 2px #ef8275; z-index: 10; position: relative; }
         
-        .event-pill { font-size: 11px; padding: 2px 4px; margin-bottom: 2px; cursor: pointer; min-height: 20px; display: flex; align-items: center; overflow: hidden; }
         .time-grid-bg { background-image: linear-gradient(#E8E3FF 1px, transparent 1px); background-size: 100% 60px; }
         .time-slot { height: 60px; border-bottom: 1px solid transparent; }
         
@@ -118,10 +117,6 @@
                     <button id="add-trip-btn" onclick="openTripModal()" class="w-full py-3 text-white rounded-xl text-[15px] font-bold shadow-sm hover:opacity-90 transition" style="background:#4F97E9;">
                         <i class="fa-solid fa-plus mr-1"></i> 新增行程
                     </button>
-                    <!-- Google 同步按鈕 -->
-                    <button id="sync-google-btn" onclick="syncGoogleCalendar()" class="w-full mt-2 py-2.5 text-[#2C2C54] border border-[#E8E3FF] rounded-xl text-[13px] font-bold shadow-sm hover:bg-slate-50 transition">
-                        <i class="fa-brands fa-google text-red-500 mr-1"></i> 同步 Google 日曆
-                    </button>
                 </div>
 
                 <div class="mx-5 my-5 border-b border-slate-100 border-dashed flex-shrink-0"></div>
@@ -178,7 +173,7 @@
     </div>
     <div id="detail-overlay" onclick="closeDayDetail()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[55] hidden transition-opacity duration-300 cursor-pointer"></div>
 
-    <!-- Trip Modal (徹底修復手機版破版問題) -->
+    <!-- Trip Modal -->
     <div id="trip-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[70] flex items-end md:items-center justify-center p-0 md:p-4 transition-opacity">
         <div class="bg-white w-full max-w-[100vw] overflow-x-hidden md:w-[520px] md:rounded-3xl shadow-2xl border md:border-0 rounded-t-3xl max-h-[92vh] overflow-y-auto flex flex-col">
             <div class="px-4 md:px-5 pt-5 pb-4 flex justify-between items-center border-b md:border-0 sticky top-0 bg-white z-10 shrink-0">
@@ -191,7 +186,6 @@
                     <input type="text" id="trip-title" required class="w-full min-w-0 px-3 md:px-4 py-2 md:py-3 text-[13px] md:text-sm border border-[#E8E3FF] rounded-xl focus:border-[#4F97E9] outline-none transition bg-white" placeholder="例如：產品開發會議">
                 </div>
                 
-                <!-- 全天與循環勾選區塊 -->
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-2 py-1 text-[12px] md:text-sm text-[#2C2C54] font-semibold min-w-0">
                     <label class="flex items-center gap-1 cursor-pointer shrink-0">
                         <input type="checkbox" id="all-day-checkbox" class="accent-[#4F97E9] w-4 h-4 rounded cursor-pointer" onchange="toggleAllDay()"> <span class="whitespace-nowrap">全天</span>
@@ -206,7 +200,6 @@
                     </div>
                 </div>
 
-                <!-- 完美維持同一排，防撐破設計 -->
                 <div class="flex gap-2 md:gap-4">
                     <div class="flex-1 min-w-0">
                         <label class="block text-[12px] md:text-sm font-semibold mb-1 text-[#2C2C54] truncate">開始日期</label>
@@ -229,7 +222,6 @@
                     </div>
                 </div>
 
-                <!-- 隱藏的結束條件 -->
                 <div id="repeat-options" class="hidden flex-row gap-2 md:gap-4 border-t border-[#E8E3FF] pt-4 mt-2">
                     <div class="flex-1 min-w-0">
                         <label class="block text-[12px] md:text-sm font-semibold mb-1 text-[#2C2C54] truncate">結束條件</label>
@@ -347,13 +339,6 @@
             if (!currentUser) return;
             showLoading();
             await fetchTrips();
-            
-            const { data: { session } } = await supabaseClient.auth.getSession();
-            if (session && session.provider_token) {
-                await fetchGoogleEvents(session.provider_token);
-                renderCurrentView();
-                renderUpcoming();
-            }
             hideLoading();
         }
 
@@ -365,73 +350,6 @@
                 });
                 if (error) throw error;
             } catch (error) { alert('Google 登入失敗：' + error.message); }
-        }
-
-        async function syncGoogleCalendar() {
-            try {
-                const { error } = await supabaseClient.auth.signInWithOAuth({
-                    provider: 'google', 
-                    options: { 
-                        redirectTo: 'https://austing2021-debug.github.io/calendar/',
-                        scopes: 'https://www.googleapis.com/auth/calendar.readonly',
-                        queryParams: { prompt: 'consent' }
-                    }
-                });
-                if (error) throw error;
-            } catch (error) { alert('Google 授權失敗：' + error.message); }
-        }
-
-        async function fetchGoogleEvents(token) {
-            try {
-                showLoading();
-                const now = new Date();
-                const timeMin = new Date(now.getFullYear(), now.getMonth() - 2, 1).toISOString();
-                const timeMax = new Date(now.getFullYear() + 1, now.getMonth(), 1).toISOString();
-                
-                const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${timeMin}&timeMax=${timeMax}&singleEvents=true&orderBy=startTime`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error?.message || '未知的 API 錯誤');
-                
-                if (data.items) {
-                    googleEvents = data.items.map(item => {
-                        const startStr = item.start.dateTime || item.start.date;
-                        let endStr = item.end.dateTime || item.end.date;
-                        let startDateFinal = startStr.split('T')[0];
-                        let endDateFinal = endStr.split('T')[0];
-                        
-                        if (item.end.date && item.end.date !== item.start.date) {
-                            const d = new Date(item.end.date);
-                            d.setDate(d.getDate() - 1);
-                            endDateFinal = d.toISOString().split('T')[0];
-                        }
-
-                        return {
-                            id: item.id,
-                            title: '📅 ' + (item.summary || '未命名行程'),
-                            startDate: startDateFinal, endDate: endDateFinal,
-                            startTime: item.start.dateTime ? startStr.split('T')[1].substring(0,5) : null,
-                            endTime: item.end.dateTime ? endStr.split('T')[1].substring(0,5) : null,
-                            location: item.location || '', description: item.description || '',
-                            color: '#34A853', isGoogle: true
-                        };
-                    });
-                }
-                
-                const syncBtn = document.getElementById('sync-google-btn');
-                if (syncBtn) {
-                    syncBtn.innerHTML = '<i class="fa-brands fa-google text-emerald-500 mr-1"></i> 已同步 Google 日曆';
-                    syncBtn.classList.replace('text-[#2C2C54]', 'text-emerald-600');
-                    syncBtn.classList.add('bg-emerald-50', 'border-emerald-200');
-                    syncBtn.disabled = true; 
-                }
-                hideLoading();
-            } catch(e) {
-                console.error("Fetch Google Events failed:", e);
-                hideLoading();
-                alert("Google 日曆同步失敗：\n" + e.message + "\n\n👉 請確認是否已在 Google Console 啟用「Google Calendar API」，並且在登入畫面有勾選「查看日曆」的權限！");
-            }
         }
 
         async function signOut() { await supabaseClient.auth.signOut(); location.reload(); }
@@ -457,8 +375,6 @@
                 
                 document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
                 if (user.user_metadata?.avatar_url) document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
-
-                if (session && session.provider_token) await fetchGoogleEvents(session.provider_token);
 
                 await checkJoinRequest();
                 await loadCalendars();
@@ -578,7 +494,6 @@
 
         // ==================== Trips CRUD & Upcoming ====================
         let trips = [];
-        let googleEvents = []; 
         let editingTripId = null;
 
         async function fetchTrips() {
@@ -621,7 +536,7 @@
             
             const today = new Date().toISOString().split('T')[0];
             const nextMonth = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
-            const allTrips = [...trips, ...googleEvents];
+            const allTrips = [...trips];
             const future = allTrips.filter(t => t.startDate >= today && t.startDate <= nextMonth).sort((a,b) => a.startDate.localeCompare(b.startDate));
             
             countEl.textContent = future.length;
@@ -966,7 +881,6 @@
 
         document.getElementById('start-date').addEventListener('change', function(e) {
             const endInput = document.getElementById('end-date');
-            // 只在有值，或是原本為空時才設定 min，避免阻擋編輯
             if (!endInput.value || endInput.value < e.target.value) {
                 endInput.min = e.target.value; 
             }
@@ -993,7 +907,6 @@
         let currentView = 'month'; 
         let selectedDate = null;
         
-        // --- 這裡將陣列修改為 5 種顏色，並包含 N (粉紅) 與 家 (黃) ---
         const NEW_COLORS = [
             { color: '#FF4848', label: '!' },
             { color: '#F7789A', label: 'N' }, 
@@ -1038,33 +951,9 @@
         }
 
         function getTripsForDate(dateStr) { 
-            const allTrips = [...trips, ...googleEvents];
+            const allTrips = [...trips];
             return allTrips.filter(t => t.startDate <= dateStr && (!t.endDate || t.endDate >= dateStr))
                            .sort((a,b) => (a.startTime||'').localeCompare(b.startTime||'')); 
-        }
-
-        function createMonthTripPill(trip, dateStr) {
-            const p = document.createElement('div');
-            const d = new Date(dateStr);
-            const isStart = dateStr === trip.startDate || d.getDay() === 0;
-            const tripEnd = trip.endDate || trip.startDate;
-            const isEnd = dateStr === tripEnd || d.getDay() === 6;
-            
-            p.className = `event-pill truncate transition hover:opacity-80`;
-            p.style.backgroundColor = trip.color || '#4F97E9';
-            p.style.color = '#fff';
-            
-            p.style.marginLeft = isStart ? '2px' : '0px';
-            p.style.marginRight = isEnd ? '2px' : '0px';
-            p.style.borderTopLeftRadius = isStart ? '4px' : '0px';
-            p.style.borderBottomLeftRadius = isStart ? '4px' : '0px';
-            p.style.borderTopRightRadius = isEnd ? '4px' : '0px';
-            p.style.borderBottomRightRadius = isEnd ? '4px' : '0px';
-            p.style.paddingLeft = isStart ? '4px' : '2px';
-            
-            p.innerHTML = `<span class="font-bold truncate w-full block leading-[16px]">${isStart ? trip.title : '&nbsp;'}</span>`;
-            p.onclick = e => { e.stopPropagation(); openTripModal(trip); };
-            return p;
         }
 
         // ==================== 月曆視圖 ====================
@@ -1078,7 +967,7 @@
                 <div class="grid grid-cols-7 flex-shrink-0 bg-white w-full">
                     ${WEEKDAYS.map(d => `<div class="text-center text-[10px] md:text-[13px] py-1.5 md:py-2 text-slate-500 font-bold border-r border-b border-[#E8E3FF]">${d}</div>`).join('')}
                 </div>
-                <div id="month-grid" class="flex-1 grid grid-cols-7 grid-rows-6 min-h-0 w-full"></div>
+                <div id="month-grid" class="flex-1 grid grid-cols-7 grid-rows-6 min-h-0 w-full bg-white"></div>
             `;
             container.appendChild(wrapper);
             const grid = wrapper.querySelector('#month-grid');
@@ -1088,6 +977,7 @@
             const daysInPrev = new Date(year, month, 0).getDate();
             const todayStr = new Date().toISOString().split('T')[0];
 
+            const calendarDays = [];
             for (let i = 0; i < 42; i++) {
                 let dayNum, cellDateStr, isCurrent = true, cellY = year, cellM = month;
                 if (i < firstDay) {
@@ -1099,40 +989,117 @@
                     cellDateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
                 }
                 if (!cellDateStr) cellDateStr = `${cellY}-${String(cellM+1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
-
-                const cell = document.createElement('div');
-                cell.className = `calendar-cell flex flex-col pt-1 pb-0.5 overflow-hidden group min-h-[60px] md:min-h-[70px] w-full`;
                 
-                const isWeekend = (i % 7 === 0 || i % 7 === 6);
+                calendarDays.push({ dateStr: cellDateStr, dayNum, isCurrent });
+            }
+
+            for (let w = 0; w < 6; w++) {
+                const weekDays = calendarDays.slice(w * 7, (w + 1) * 7);
+                const weekStart = weekDays[0].dateStr;
+                const weekEnd = weekDays[6].dateStr;
+
+                let weekEvents = trips.filter(t => t.startDate <= weekEnd && (t.endDate || t.startDate) >= weekStart);
                 
-                if (!isCurrent) cell.classList.add('bg-other-month');
-                else if (isWeekend) cell.classList.add('bg-current-weekend');
-                else cell.classList.add('bg-current-weekday');
+                weekEvents.sort((a, b) => {
+                    if (a.startDate !== b.startDate) return a.startDate.localeCompare(b.startDate);
+                    const aIsAllDay = !a.startTime;
+                    const bIsAllDay = !b.startTime;
+                    if (aIsAllDay && !bIsAllDay) return -1;
+                    if (!aIsAllDay && bIsAllDay) return 1;
+                    const lenA = new Date(a.endDate || a.startDate) - new Date(a.startDate);
+                    const lenB = new Date(b.endDate || b.startDate) - new Date(b.startDate);
+                    return lenB - lenA;
+                });
 
-                if (cellDateStr === todayStr) cell.classList.add('is-today');
+                const slots = [];
+                weekEvents.forEach(evt => {
+                    let placed = false;
+                    for (let i = 0; i < slots.length; i++) {
+                        const overlap = slots[i].some(e => {
+                            return (evt.startDate <= (e.endDate || e.startDate)) && ((evt.endDate || evt.startDate) >= e.startDate);
+                        });
+                        if (!overlap) {
+                            slots[i].push(evt);
+                            evt._slot = i;
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (!placed) {
+                        slots.push([evt]);
+                        evt._slot = slots.length - 1;
+                    }
+                });
 
-                const holiday = getHoliday(cellDateStr), lunarTxt = getShortLunar(cellDateStr);
-                let badgeHtml = holiday ? `<span class="holiday-badge">${holiday}</span>` : `<span class="lunar-badge">${lunarTxt}</span>`;
-                
-                const dateTextColorClass = isWeekend ? 'text-[#FF4C4C] font-black' : 'text-[#2C2C54] font-bold';
+                const maxSlot = Math.min(slots.length, 4);
 
-                cell.innerHTML = `
-                    <div class="flex flex-col md:flex-row md:items-start justify-between mb-0.5 md:mb-1 px-0.5 md:px-1 flex-shrink-0 gap-y-[2px]">
-                        <span class="date-text ${dateTextColorClass} text-[13px] md:text-[16px] transition-colors leading-none">${dayNum}</span>
-                        <div>${badgeHtml}</div>
-                    </div>
-                    <div class="trips-wrap flex-1 flex flex-col gap-y-[1px] overflow-hidden mt-0.5"></div>
-                `;
-                
-                const dayTrips = getTripsForDate(cellDateStr);
-                const wrap = cell.querySelector('.trips-wrap');
-                dayTrips.slice(0, 4).forEach(trip => wrap.appendChild(createMonthTripPill(trip, cellDateStr)));
-                if (dayTrips.length > 4) wrap.innerHTML += `<div class="text-[9px] md:text-[10px] text-slate-500 px-1 font-bold mt-auto truncate">+${dayTrips.length-4} 更多</div>`;
+                weekDays.forEach((dayData, idx) => {
+                    const cell = document.createElement('div');
+                    cell.className = `calendar-cell flex flex-col pt-1 pb-0.5 group min-h-[60px] md:min-h-[70px] w-full border-r border-b border-[#E8E3FF] relative`;
+                    
+                    const isWeekend = (idx === 0 || idx === 6);
+                    
+                    if (!dayData.isCurrent) cell.classList.add('bg-other-month');
+                    else if (isWeekend) cell.classList.add('bg-current-weekend');
+                    else cell.classList.add('bg-current-weekday');
 
-                cell.onclick = (e) => { 
-                    if (!e.target.closest('.event-pill')) showDayDetail(cellDateStr); 
-                };
-                grid.appendChild(cell);
+                    if (dayData.dateStr === todayStr) cell.classList.add('is-today');
+
+                    const holiday = getHoliday(dayData.dateStr), lunarTxt = getShortLunar(dayData.dateStr);
+                    let badgeHtml = holiday ? `<span class="holiday-badge">${holiday}</span>` : `<span class="lunar-badge">${lunarTxt}</span>`;
+                    const dateTextColorClass = isWeekend ? 'text-[#FF4C4C] font-black' : 'text-[#2C2C54] font-bold';
+
+                    cell.innerHTML = `
+                        <div class="flex flex-col md:flex-row md:items-start justify-between mb-0.5 md:mb-1 px-0.5 md:px-1 flex-shrink-0 gap-y-[2px]">
+                            <span class="date-text ${dateTextColorClass} text-[13px] md:text-[16px] transition-colors leading-none">${dayData.dayNum}</span>
+                            <div>${badgeHtml}</div>
+                        </div>
+                        <div class="trips-wrap flex-1 flex flex-col gap-y-[2px] mt-0.5 relative z-10 w-full"></div>
+                    `;
+                    
+                    const wrap = cell.querySelector('.trips-wrap');
+                    let dayEventsCount = weekEvents.filter(e => e.startDate <= dayData.dateStr && (e.endDate || e.startDate) >= dayData.dateStr).length;
+
+                    for(let i=0; i<maxSlot; i++) {
+                        const evt = slots[i] ? slots[i].find(e => e.startDate <= dayData.dateStr && (e.endDate || e.startDate) >= dayData.dateStr) : null;
+                        if (evt) {
+                            const p = document.createElement('div');
+                            const isStart = dayData.dateStr === evt.startDate || idx === 0;
+                            const isEnd = dayData.dateStr === (evt.endDate || evt.startDate) || idx === 6;
+
+                            let borderRadius = 'border-radius: 0;';
+                            if (isStart && isEnd) borderRadius = 'border-radius: 4px;';
+                            else if (isStart) borderRadius = 'border-radius: 4px 0 0 4px;';
+                            else if (isEnd) borderRadius = 'border-radius: 0 4px 4px 0;';
+
+                            const stretchStyle = isEnd ? 'width: calc(100% - 2px); margin: 0 1px;' : 'width: calc(100% + 1px); margin-left: 1px; z-index: 20;';
+                            const paddingStyle = 'padding-left: 4px; padding-right: 4px;';
+
+                            p.style.cssText = `background-color: ${evt.color || '#4F97E9'}; color: #fff; height: 18px; line-height: 18px; font-size: 11px; ${borderRadius} ${stretchStyle} ${paddingStyle} position: relative; cursor: pointer;`;
+                            
+                            if (isStart) {
+                                p.innerHTML = `<span class="truncate w-full block font-bold text-left drop-shadow-sm pointer-events-none">${evt.title}</span>`;
+                            } else {
+                                p.innerHTML = `<span class="truncate w-full block opacity-0 text-left pointer-events-none">${evt.title}</span>`;
+                            }
+
+                            p.onclick = e => { e.stopPropagation(); openTripModal(evt); };
+                            wrap.appendChild(p);
+                        } else {
+                            const spacer = document.createElement('div');
+                            spacer.style.cssText = 'height: 18px; width: 100%; pointer-events: none;';
+                            wrap.appendChild(spacer);
+                        }
+                    }
+                    if (dayEventsCount > maxSlot) {
+                        wrap.innerHTML += `<div class="text-[9px] md:text-[10px] text-slate-500 px-1 font-bold mt-auto truncate">+${dayEventsCount - maxSlot} 更多</div>`;
+                    }
+
+                    cell.onclick = (e) => { 
+                        if (!e.target.closest('.trips-wrap div[style*="background-color"]')) showDayDetail(dayData.dateStr); 
+                    };
+                    grid.appendChild(cell);
+                });
             }
         }
 
@@ -1153,7 +1120,7 @@
             const endDateStr = `${parseInt(endParts[0])}/${parseInt(endParts[1])}`;
             document.getElementById('period-title').innerHTML = `${startDateStr} ~ ${endDateStr}`;
             
-            let headerHTML = '', allDayHTML = '';
+            let headerHTML = '';
             
             dates.forEach((dateStr, idx) => {
                 const dObj = new Date(dateStr), dayNum = dObj.getDate();
@@ -1167,14 +1134,63 @@
                         <span class="text-[8px] md:text-[10px] font-bold text-slate-400 mt-1">${lunarTxt}</span>
                     </div>
                 `;
+            });
 
-                const allTrips = getTripsForDate(dateStr);
-                const allDayTrips = allTrips.filter(t => !t.startTime);
-                
-                let pills = allDayTrips.map(t => `<div onclick="openTripModal(${JSON.stringify(t).replace(/"/g,'&quot;')})" class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold cursor-pointer truncate mb-1" style="background:${t.color||'#EF8275'}">${t.title}</div>`).join('');
-                if(getHoliday(dateStr)) pills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-1 truncate">${getHoliday(dateStr)}</div>` + pills;
+            const weekStart = dates[0];
+            const weekEnd = dates[6];
+            const allDayTrips = trips.filter(t => !t.startTime && t.startDate <= weekEnd && (t.endDate || t.startDate) >= weekStart);
+            allDayTrips.sort((a,b) => {
+                if (a.startDate !== b.startDate) return a.startDate.localeCompare(b.startDate);
+                const lenA = new Date(a.endDate || a.startDate) - new Date(a.startDate);
+                const lenB = new Date(b.endDate || b.startDate) - new Date(b.startDate);
+                return lenB - lenA;
+            });
 
-                allDayHTML += `<div class="border-r border-[#E8E3FF] p-1 overflow-hidden cursor-pointer" onclick="showDayDetail('${dateStr}')">${pills}</div>`;
+            const slots = [];
+            allDayTrips.forEach(evt => {
+                let placed = false;
+                for (let i = 0; i < slots.length; i++) {
+                    const overlap = slots[i].some(e => {
+                        return (evt.startDate <= (e.endDate || e.startDate)) && ((evt.endDate || evt.startDate) >= e.startDate);
+                    });
+                    if (!overlap) {
+                        slots[i].push(evt);
+                        evt._slot = i;
+                        placed = true;
+                        break;
+                    }
+                }
+                if (!placed) {
+                    slots.push([evt]);
+                    evt._slot = slots.length - 1;
+                }
+            });
+            const maxSlot = slots.length;
+
+            let allDayHTML = '';
+            dates.forEach((dateStr, idx) => {
+                let dayPills = '';
+                for(let i=0; i<maxSlot; i++) {
+                    const evt = slots[i] ? slots[i].find(e => e.startDate <= dateStr && (e.endDate || e.startDate) >= dateStr) : null;
+                    if (evt) {
+                        const isStart = dateStr === evt.startDate || idx === 0;
+                        const isEnd = dateStr === (evt.endDate || evt.startDate) || idx === 6;
+                        let br = 'border-radius: 0;';
+                        if(isStart && isEnd) br = 'border-radius: 4px;';
+                        else if(isStart) br = 'border-radius: 4px 0 0 4px;';
+                        else if(isEnd) br = 'border-radius: 0 4px 4px 0;';
+
+                        const width = isEnd ? 'calc(100% - 2px)' : 'calc(100% + 1px)';
+                        const margin = isEnd ? '0 1px' : '0 0 0 1px';
+
+                        dayPills += `<div onclick="openTripModal(${JSON.stringify(evt).replace(/"/g,'&quot;')})" class="text-[9px] md:text-[11px] px-1 font-bold cursor-pointer truncate mb-[2px]" style="background:${evt.color||'#EF8275'}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? evt.title : '<span class="opacity-0 pointer-events-none">'+evt.title+'</span>'}</div>`;
+                    } else {
+                        dayPills += `<div style="height:18px; margin-bottom:2px; pointer-events:none;"></div>`;
+                    }
+                }
+                if(getHoliday(dateStr)) dayPills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-[2px] truncate mx-1">${getHoliday(dateStr)}</div>` + dayPills;
+
+                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="showDayDetail('${dateStr}')">${dayPills}</div>`;
             });
 
             const timeLabels = [];
@@ -1187,11 +1203,11 @@
             const wrapper = document.createElement('div');
             wrapper.className = 'flex-1 flex flex-col bg-[#fafafa] md:rounded-lg border-y md:border border-[#E8E3FF] overflow-hidden min-h-0 shadow-sm w-full';
             wrapper.innerHTML = `
-                <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] border-b border-[#E8E3FF] flex-shrink-0 bg-white z-10 w-full">
+                <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] border-b border-[#E8E3FF] flex-shrink-0 bg-white z-10 w-full overflow-visible">
                     <div class="border-r border-[#E8E3FF]"></div>
                     ${headerHTML}
                 </div>
-                <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] border-b border-[#E8E3FF] flex-shrink-0 bg-white z-10 min-h-[35px] w-full">
+                <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] border-b border-[#E8E3FF] flex-shrink-0 bg-white z-10 min-h-[35px] w-full overflow-visible">
                     <div class="border-r border-[#E8E3FF] text-[8px] md:text-xs font-bold text-slate-400 flex items-center justify-center bg-slate-50">全天</div>
                     ${allDayHTML}
                 </div>
@@ -1211,14 +1227,14 @@
         }
 
         function generateTimeTripsHTML(dateStr) {
-            const timedTrips = getTripsForDate(dateStr).filter(t => t.startTime);
+            const timedTrips = trips.filter(t => t.startTime && t.startDate <= dateStr && (t.endDate || t.startDate) >= dateStr);
             return timedTrips.map(t => {
                 const [h, m] = t.startTime.split(':').map(Number);
                 const top = h * 60 + m;
                 return `
                     <div onclick="event.stopPropagation(); openTripModal(${JSON.stringify(t).replace(/"/g,'&quot;')})" 
                          class="absolute left-0.5 right-0.5 md:left-1 md:right-1 rounded p-0.5 md:p-1.5 text-white text-[8px] md:text-[11px] font-bold leading-tight cursor-pointer shadow-sm hover:opacity-90 overflow-hidden" 
-                         style="top: ${top}px; height: 50px; background: ${t.color||'#4F97E9'};">
+                         style="top: ${top}px; height: 50px; background: ${t.color||'#4F97E9'}; z-index: 15;">
                         ${t.title}<br><span class="opacity-80">${t.startTime}</span>
                     </div>
                 `;
@@ -1229,11 +1245,20 @@
         function renderYearView(container) {
             const year = currentDate.getFullYear(); document.getElementById('period-title').innerHTML = `${year} 年`;
             const wrapper = document.createElement('div');
-            wrapper.className = 'flex-1 grid grid-cols-3 md:grid-cols-4 grid-rows-4 md:grid-rows-3 gap-2 md:gap-4 h-full min-h-0 pb-4 overflow-y-auto px-1 md:px-0';
+            wrapper.className = 'flex-1 grid grid-cols-3 md:grid-cols-4 grid-rows-4 md:grid-rows-3 gap-2 md:gap-4 h-full min-h-0 pb-4 overflow-y-auto px-2 md:px-0 pt-2';
+            
             for (let m = 0; m < 12; m++) {
+                const monthStart = `${year}-${String(m+1).padStart(2,'0')}-01`;
+                const lastDay = new Date(year, m+1, 0).getDate();
+                const monthEnd = `${year}-${String(m+1).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`;
+                
+                const monthEvents = trips.filter(t => t.startDate <= monthEnd && (t.endDate || t.startDate) >= monthStart);
+                const count = monthEvents.length;
+                const countHtml = count > 0 ? `<div class="mt-2 text-[10px] md:text-xs font-bold text-[#4F97E9] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">${count} 個活動</div>` : `<div class="mt-2 text-[10px] md:text-xs font-bold text-slate-300 px-2 py-0.5">無活動</div>`;
+
                 const mini = document.createElement('div');
-                mini.className = 'bg-white border border-[#E8E3FF] rounded-2xl cursor-pointer shadow-sm hover:shadow-md hover:border-[#4F97E9] flex flex-col items-center justify-center transition-all hover:-translate-y-1 h-full min-h-[90px]';
-                mini.innerHTML = `<div class="font-black text-[#2C2C54] text-lg md:text-3xl mb-0.5 md:mb-1">${m+1} <span class="text-xs md:text-lg">月</span></div><div class="text-[9px] md:text-sm text-slate-400 font-bold uppercase tracking-wider">${EN_MONTH_NAMES[m]}</div>`;
+                mini.className = 'bg-white border border-[#E8E3FF] rounded-2xl cursor-pointer shadow-sm hover:shadow-md hover:border-[#4F97E9] flex flex-col items-center justify-center transition-all hover:-translate-y-1 h-full min-h-[100px] md:min-h-[120px]';
+                mini.innerHTML = `<div class="font-black text-[#2C2C54] text-xl md:text-3xl mb-0.5 md:mb-1">${m+1} <span class="text-xs md:text-lg">月</span></div><div class="text-[10px] md:text-sm text-slate-400 font-bold uppercase tracking-wider">${EN_MONTH_NAMES[m]}</div>${countHtml}`;
                 mini.onclick = () => { currentDate = new Date(year, m, 1); switchView('month'); };
                 wrapper.appendChild(mini);
             }
@@ -1277,7 +1302,6 @@
             document.getElementById('trip-modal').classList.remove('hidden');
             document.getElementById('trip-modal').classList.add('flex');
             document.getElementById('trip-form').reset();
-            initColorPicker();
             
             const saveBtn = document.getElementById('save-trip-btn');
             const deleteBtn = document.getElementById('delete-trip-btn');
@@ -1291,8 +1315,6 @@
             });
             
             saveBtn.classList.remove('hidden');
-            document.getElementById('color-picker-label').classList.remove('hidden');
-            document.getElementById('color-picker').classList.remove('hidden');
 
             document.getElementById('all-day-checkbox').checked = false;
             document.querySelectorAll('.repeat-checkbox').forEach(box => box.checked = false);
@@ -1302,14 +1324,13 @@
             if (trip) {
                 editingTripId = trip.id; 
                 repeatSection.classList.add('hidden'); 
-                
+                document.querySelector('.repeat-checkbox').closest('.flex-wrap').style.display = 'none'; // 隱藏重複勾選按鈕區
+
                 document.getElementById('start-date').value = trip.startDate || '';
                 document.getElementById('end-date').value = trip.endDate || '';
-                
-                // 放寬編輯時結束日期的 min 限制，確保能顯示正確但防止選擇更早之前的日期
                 document.getElementById('end-date').min = trip.startDate || ''; 
                 
-                if (!trip.startTime && !trip.endTime && trip.startDate === trip.endDate) {
+                if (!trip.startTime && !trip.endTime && trip.startDate !== trip.endDate) {
                     document.getElementById('all-day-checkbox').checked = true;
                     toggleAllDay();
                 } else {
@@ -1317,28 +1338,18 @@
                     document.getElementById('end-time').value = trip.endTime || '';
                 }
                 
-                if (trip.isGoogle) {
-                    modalTitle.textContent = '檢視 Google 行程 (唯讀)';
-                    saveBtn.classList.add('hidden');
-                    deleteBtn.classList.add('hidden');
-                    formInputs.forEach(input => input.disabled = true);
-                    document.getElementById('all-day-checkbox').disabled = true;
-                    document.getElementById('color-picker-label').classList.add('hidden');
-                    document.getElementById('color-picker').classList.add('hidden');
-                    document.querySelectorAll('.repeat-checkbox').forEach(box => box.disabled = true);
-                } else {
-                    modalTitle.textContent = '編輯行程'; 
-                    saveBtn.textContent = '更新';
-                    deleteBtn.classList.remove('hidden');
-                }
+                modalTitle.textContent = '編輯行程'; 
+                saveBtn.textContent = '更新';
+                deleteBtn.classList.remove('hidden');
                 
                 document.getElementById('trip-title').value = trip.title || '';
                 document.getElementById('location').value = trip.location || '';
                 document.getElementById('trip-desc').value = trip.description || '';
-                if (trip.color && !trip.isGoogle) { selectedColor = trip.color; initColorPicker(); }
+                if (trip.color) { selectedColor = trip.color; }
             } else {
                 editingTripId = null; 
                 document.getElementById('repeat-end-type').value = 'forever';
+                document.querySelector('.repeat-checkbox').closest('.flex-wrap').style.display = 'flex'; // 顯示重複勾選按鈕區
                 toggleRepeatOptions();
 
                 modalTitle.textContent = '新增行程'; 
@@ -1349,6 +1360,7 @@
                 document.getElementById('end-date').value = d;
                 document.getElementById('end-date').min = d; 
             }
+            initColorPicker();
         }
 
         function closeTripModal() {
