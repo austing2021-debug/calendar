@@ -27,6 +27,7 @@
         .is-today { box-shadow: inset 0 0 0 2px #4F97E9; }
         .calendar-cell:hover:not(.is-today) { box-shadow: inset 0 0 0 2px #ef8275; z-index: 10; position: relative; }
         
+        .event-pill { font-size: 11px; padding: 2px 4px; margin-bottom: 2px; cursor: pointer; min-height: 20px; display: flex; align-items: center; overflow: hidden; }
         .time-grid-bg { background-image: linear-gradient(#E8E3FF 1px, transparent 1px); background-size: 100% 60px; }
         .time-slot { height: 60px; border-bottom: 1px solid transparent; }
         
@@ -39,6 +40,13 @@
 
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-thumb { background: #E8E3FF; border-radius: 10px; }
+
+        /* 資訊預覽卡片顯示動畫 */
+        .popover-enter { animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.95) translateY(-5px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
     </style>
 </head>
 <body class="flex flex-col h-screen overflow-hidden w-full max-w-full">
@@ -173,6 +181,26 @@
     </div>
     <div id="detail-overlay" onclick="closeDayDetail()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[55] hidden transition-opacity duration-300 cursor-pointer"></div>
 
+    <!-- 預覽資訊卡片 (Popover) -->
+    <div id="event-popover" class="hidden fixed bg-white rounded-xl shadow-[0_4px_20px_rgba(0,0,0,0.15)] border border-slate-100 z-[100] w-full max-w-[320px] p-4 flex flex-col gap-3 popover-enter">
+        <div class="flex justify-between items-start gap-2">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+                <div id="popover-color" class="w-3.5 h-3.5 rounded flex-shrink-0 bg-[#4F97E9]"></div>
+                <h3 id="popover-title" class="font-bold text-[#2C2C54] text-lg leading-tight truncate"></h3>
+            </div>
+            <div class="flex gap-1 flex-shrink-0">
+                <button onclick="editPopoverTrip()" id="popover-edit-btn" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 transition flex items-center justify-center" title="編輯行程"><i class="fa-solid fa-pen text-sm"></i></button>
+                <button onclick="deletePopoverTrip()" id="popover-del-btn" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 transition flex items-center justify-center" title="刪除行程"><i class="fa-solid fa-trash text-sm"></i></button>
+                <button onclick="closeEventPopover()" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 transition flex items-center justify-center" title="關閉"><i class="fa-solid fa-times text-sm"></i></button>
+            </div>
+        </div>
+        <div class="pl-6 text-[13px] text-slate-600 flex flex-col gap-2 font-medium">
+            <div id="popover-time" class="flex items-start gap-2"><i class="fa-regular fa-clock w-4 text-center mt-[3px] text-slate-400"></i> <span class="leading-tight"></span></div>
+            <div id="popover-location" class="flex items-start gap-2 hidden"><i class="fa-solid fa-location-dot w-4 text-center mt-[3px] text-slate-400"></i> <span class="leading-tight break-all"></span></div>
+            <div id="popover-desc" class="flex items-start gap-2 hidden"><i class="fa-solid fa-align-left w-4 text-center mt-[3px] text-slate-400"></i> <span class="whitespace-pre-wrap leading-relaxed break-all"></span></div>
+        </div>
+    </div>
+
     <!-- Trip Modal -->
     <div id="trip-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[70] flex items-end md:items-center justify-center p-0 md:p-4 transition-opacity">
         <div class="bg-white w-full max-w-[100vw] overflow-x-hidden md:w-[520px] md:rounded-3xl shadow-2xl border md:border-0 rounded-t-3xl max-h-[92vh] overflow-y-auto flex flex-col">
@@ -251,7 +279,6 @@
                     <div class="flex flex-wrap gap-2.5 md:gap-3" id="color-picker"></div>
                 </div>
                 <div class="flex gap-3 pt-3 sticky bottom-0 bg-white pb-2 border-t mt-4 min-w-0 shrink-0">
-                    <button type="button" id="delete-trip-btn" onclick="deleteTrip()" class="hidden w-12 flex items-center justify-center py-2 border border-red-200 text-red-500 rounded-xl hover:bg-red-50 transition-colors"><i class="fa-solid fa-trash"></i></button>
                     <button type="button" onclick="closeTripModal()" class="flex-1 py-2.5 text-[13px] md:text-base border border-[#E8E3FF] rounded-xl text-[#2C2C54] hover:bg-slate-50 transition-colors font-medium">取消</button>
                     <button type="submit" id="save-trip-btn" class="flex-1 py-2.5 text-[13px] md:text-base text-white rounded-xl font-semibold shadow-sm hover:opacity-90 transition-opacity bg-[#4F97E9]">儲存</button>
                 </div>
@@ -295,6 +322,9 @@
         let shoppingItems = [];
         let allRawTrips = []; 
 
+        // ==================== Popover Data ====================
+        let currentPopoverTrip = null;
+
         function showLoading() { document.getElementById('loading-overlay').classList.remove('hidden'); }
         function hideLoading() { document.getElementById('loading-overlay').classList.add('hidden'); }
 
@@ -316,9 +346,14 @@
             menu.classList.toggle('hidden');
         }
 
-        window.addEventListener('click', () => {
+        window.addEventListener('click', (e) => {
             const menu = document.getElementById('profile-menu');
             if (menu && !menu.classList.contains('hidden')) menu.classList.add('hidden');
+
+            const popover = document.getElementById('event-popover');
+            if (popover && !popover.classList.contains('hidden') && !popover.contains(e.target)) {
+                closeEventPopover();
+            }
         });
 
         // ==================== Swipe Gesture ====================
@@ -520,7 +555,6 @@
             renderCurrentView();
             renderUpcoming();
             renderShoppingList();
-            if (!document.getElementById('day-detail-panel').classList.contains('translate-x-full')) showDayDetail(selectedDate);
         }
 
         function toggleUpcoming() {
@@ -702,8 +736,86 @@
             closeShoppingModal();
         }
 
+        // ==================== Popover Event Card Logic ====================
+        function formatPopoverDate(trip) {
+            const startD = new Date(trip.startDate);
+            let sStr = `${startD.getFullYear()}年${startD.getMonth()+1}月${startD.getDate()}日`;
+            if (trip.startTime) sStr += ` ${trip.startTime}`;
+            
+            if (!trip.endDate || trip.endDate === trip.startDate) {
+                if (trip.endTime) return sStr + ` - ${trip.endTime}`;
+                return sStr;
+            } else {
+                const endD = new Date(trip.endDate);
+                let eStr = '';
+                if (startD.getFullYear() !== endD.getFullYear()) {
+                    eStr += `${endD.getFullYear()}年`;
+                }
+                if (startD.getMonth() !== endD.getMonth() || startD.getFullYear() !== endD.getFullYear()) {
+                    eStr += `${endD.getMonth()+1}月`;
+                }
+                eStr += `${endD.getDate()}日`;
+                if (trip.endTime) eStr += ` ${trip.endTime}`;
+                return sStr + ' - ' + eStr;
+            }
+        }
+
+        function showEventPopover(e, trip) {
+            e.stopPropagation();
+            currentPopoverTrip = trip;
+            const popover = document.getElementById('event-popover');
+            
+            document.getElementById('popover-title').textContent = trip.title;
+            document.getElementById('popover-color').style.backgroundColor = trip.color || '#4F97E9';
+            document.querySelector('#popover-time span').textContent = formatPopoverDate(trip);
+
+            const locEl = document.getElementById('popover-location');
+            if(trip.location) { locEl.classList.remove('hidden'); locEl.querySelector('span').textContent = trip.location; }
+            else locEl.classList.add('hidden');
+
+            const descEl = document.getElementById('popover-desc');
+            if(trip.description) { descEl.classList.remove('hidden'); descEl.querySelector('span').textContent = trip.description; }
+            else descEl.classList.add('hidden');
+
+            popover.classList.remove('hidden');
+            
+            // 計算彈出卡片位置，避免超出螢幕邊界
+            let x = e.clientX;
+            let y = e.clientY + 15;
+            const popWidth = popover.offsetWidth || 320;
+            const popHeight = popover.offsetHeight || 180;
+            
+            if (x + popWidth > window.innerWidth) x = window.innerWidth - popWidth - 15;
+            if (y + popHeight > window.innerHeight) y = e.clientY - popHeight - 15;
+            if (x < 10) x = 10;
+            
+            popover.style.left = `${x}px`;
+            popover.style.top = `${y}px`;
+        }
+
+        function closeEventPopover() {
+            document.getElementById('event-popover').classList.add('hidden');
+            currentPopoverTrip = null;
+        }
+
+        function editPopoverTrip() {
+            if (currentPopoverTrip) {
+                openTripModal(currentPopoverTrip);
+                closeEventPopover();
+            }
+        }
+
+        async function deletePopoverTrip() {
+            if (!currentPopoverTrip) return;
+            if (confirm('確定要永久刪除此行程嗎？')) {
+                showLoading();
+                await supabaseClient.from('trips').delete().eq('id', currentPopoverTrip.id);
+                closeEventPopover();
+                fetchTrips();
+            }
+        }
+
         // ==================== Modal Action bindings ====================
-        
         function handleRepeatCheck(clickedBox) {
             const boxes = document.querySelectorAll('.repeat-checkbox');
             boxes.forEach(box => {
@@ -902,7 +1014,7 @@
             fetchTrips();
         }
 
-        // ==================== Render Core ====================
+        // ==================== Render Core & Holidays ====================
         let currentDate = new Date();
         let currentView = 'month'; 
         let selectedDate = null;
@@ -919,7 +1031,38 @@
         
         const WEEKDAYS = ['週日','週一','週二','週三','週四','週五','週六'];
         const EN_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const TAIWAN_HOLIDAYS = { "2026-01-01":"元旦","2026-02-17":"除夕","2026-02-18":"春節","2026-04-03":"兒童節","2026-04-04":"清明節","2026-06-19":"端午節","2026-09-25":"中秋節","2026-10-10":"國慶日" };
+        
+        // 預先寫死近期的假表 (避免 API 突然失效)
+        let TAIWAN_HOLIDAYS = { 
+            "2026-01-01":"元旦","2026-02-17":"除夕","2026-02-18":"春節",
+            "2026-04-03":"兒童節","2026-04-04":"清明節","2026-06-19":"端午節",
+            "2026-09-25":"中秋節","2026-10-10":"國慶日" 
+        };
+
+        // 自動從開放資料爬取中華民國最新休假資料 (含未來年份)
+        async function fetchTaiwanHolidaysDynamic() {
+            try {
+                // 使用政府資料開放平臺的 API (新北市政府代理的行政機關休假資料，更新穩定)
+                const res = await fetch('https://data.ntpc.gov.tw/api/datasets/308DCD75-6434-45BC-A950-5847B36BF967/json?page=0&size=2000');
+                if(!res.ok) return;
+                const data = await res.json();
+                
+                let hasNewData = false;
+                data.forEach(day => {
+                    // 只記錄「是」假日且有具體節日名稱的日子 (不顯示單純的週末)
+                    if (day.isHoliday === '是' && day.name && day.name.trim() !== '') {
+                        const dateStr = day.date.replace(/\//g, '-');
+                        TAIWAN_HOLIDAYS[dateStr] = day.name.trim();
+                        hasNewData = true;
+                    }
+                });
+                
+                // 若成功抓到資料，重新渲染畫面以顯示最新節慶
+                if(hasNewData) renderCurrentView();
+            } catch(e) {
+                console.log("自動抓取政府節慶資料失敗，將繼續使用預設節日。", e);
+            }
+        }
 
         function getHoliday(dateStr) { return TAIWAN_HOLIDAYS[dateStr] || null; }
         
@@ -950,13 +1093,7 @@
             else renderYearView(c);
         }
 
-        function getTripsForDate(dateStr) { 
-            const allTrips = [...trips];
-            return allTrips.filter(t => t.startDate <= dateStr && (!t.endDate || t.endDate >= dateStr))
-                           .sort((a,b) => (a.startTime||'').localeCompare(b.startTime||'')); 
-        }
-
-        // ==================== 月曆視圖 ====================
+        // ==================== 月曆視圖 (含跨日連續無縫接軌渲染) ====================
         function renderMonthView(container) {
             const year = currentDate.getFullYear(), month = currentDate.getMonth();
             document.getElementById('period-title').innerHTML = `${year}年 ${month + 1}月`;
@@ -1072,10 +1209,14 @@
                             else if (isStart) borderRadius = 'border-radius: 4px 0 0 4px;';
                             else if (isEnd) borderRadius = 'border-radius: 0 4px 4px 0;';
 
-                            const stretchStyle = isEnd ? 'width: calc(100% - 2px); margin: 0 1px;' : 'width: calc(100% + 1px); margin-left: 1px; z-index: 20;';
+                            const stretchStyle = isEnd ? 'width: calc(100% - 2px); margin: 0 1px;' : 'width: calc(100% + 1px); margin-left: 1px;';
                             const paddingStyle = 'padding-left: 4px; padding-right: 4px;';
+                            
+                            // 新增：加入 hover 浮動特效
+                            const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all';
 
                             p.style.cssText = `background-color: ${evt.color || '#4F97E9'}; color: #fff; height: 18px; line-height: 18px; font-size: 11px; ${borderRadius} ${stretchStyle} ${paddingStyle} position: relative; cursor: pointer;`;
+                            p.className = hoverEffect;
                             
                             if (isStart) {
                                 p.innerHTML = `<span class="truncate w-full block font-bold text-left drop-shadow-sm pointer-events-none">${evt.title}</span>`;
@@ -1083,7 +1224,8 @@
                                 p.innerHTML = `<span class="truncate w-full block opacity-0 text-left pointer-events-none">${evt.title}</span>`;
                             }
 
-                            p.onclick = e => { e.stopPropagation(); openTripModal(evt); };
+                            // 修改：點擊改為顯示 Popover 預覽卡片
+                            p.onclick = e => { showEventPopover(e, evt); };
                             wrap.appendChild(p);
                         } else {
                             const spacer = document.createElement('div');
@@ -1095,15 +1237,16 @@
                         wrap.innerHTML += `<div class="text-[9px] md:text-[10px] text-slate-500 px-1 font-bold mt-auto truncate">+${dayEventsCount - maxSlot} 更多</div>`;
                     }
 
+                    // 點擊空白處開啟單日詳細側邊欄
                     cell.onclick = (e) => { 
-                        if (!e.target.closest('.trips-wrap div[style*="background-color"]')) showDayDetail(dayData.dateStr); 
+                        if (!e.target.closest('div[style*="background-color"]')) showDayDetail(dayData.dateStr); 
                     };
                     grid.appendChild(cell);
                 });
             }
         }
 
-        // ==================== 週曆視圖 ====================
+        // ==================== 週曆視圖 (含無縫接軌與 Hover) ====================
         function renderWeekView(container) {
             const year = currentDate.getFullYear(), month = currentDate.getMonth(), day = currentDate.getDate();
             const sunday = new Date(year, month, day); sunday.setDate(sunday.getDate() - sunday.getDay());
@@ -1182,15 +1325,16 @@
 
                         const width = isEnd ? 'calc(100% - 2px)' : 'calc(100% + 1px)';
                         const margin = isEnd ? '0 1px' : '0 0 0 1px';
+                        const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all';
 
-                        dayPills += `<div onclick="openTripModal(${JSON.stringify(evt).replace(/"/g,'&quot;')})" class="text-[9px] md:text-[11px] px-1 font-bold cursor-pointer truncate mb-[2px]" style="background:${evt.color||'#EF8275'}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? evt.title : '<span class="opacity-0 pointer-events-none">'+evt.title+'</span>'}</div>`;
+                        dayPills += `<div onclick="showEventPopover(event, ${JSON.stringify(evt).replace(/"/g,'&quot;')})" class="text-[9px] md:text-[11px] px-1 font-bold cursor-pointer truncate mb-[2px] ${hoverEffect}" style="background:${evt.color||'#EF8275'}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? evt.title : '<span class="opacity-0 pointer-events-none">'+evt.title+'</span>'}</div>`;
                     } else {
                         dayPills += `<div style="height:18px; margin-bottom:2px; pointer-events:none;"></div>`;
                     }
                 }
                 if(getHoliday(dateStr)) dayPills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-[2px] truncate mx-1">${getHoliday(dateStr)}</div>` + dayPills;
 
-                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="showDayDetail('${dateStr}')">${dayPills}</div>`;
+                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="if(!event.target.closest('div[style*=\\'background\\']')) showDayDetail('${dateStr}')">${dayPills}</div>`;
             });
 
             const timeLabels = [];
@@ -1215,7 +1359,7 @@
                     <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] relative min-h-[1440px] w-full">
                         <div class="bg-slate-50 relative z-10">${timeLabels.join('')}</div>
                         ${dates.map(dateStr => `
-                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="showDayDetail('${dateStr}')">
+                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="if(!event.target.closest('.event-pill')) showDayDetail('${dateStr}')">
                                 ${generateTimeTripsHTML(dateStr)}
                             </div>
                         `).join('')}
@@ -1231,9 +1375,10 @@
             return timedTrips.map(t => {
                 const [h, m] = t.startTime.split(':').map(Number);
                 const top = h * 60 + m;
+                const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all event-pill';
                 return `
-                    <div onclick="event.stopPropagation(); openTripModal(${JSON.stringify(t).replace(/"/g,'&quot;')})" 
-                         class="absolute left-0.5 right-0.5 md:left-1 md:right-1 rounded p-0.5 md:p-1.5 text-white text-[8px] md:text-[11px] font-bold leading-tight cursor-pointer shadow-sm hover:opacity-90 overflow-hidden" 
+                    <div onclick="showEventPopover(event, ${JSON.stringify(t).replace(/"/g,'&quot;')})" 
+                         class="absolute left-0.5 right-0.5 md:left-1 md:right-1 rounded p-0.5 md:p-1.5 text-white text-[8px] md:text-[11px] font-bold leading-tight cursor-pointer shadow-sm overflow-hidden ${hoverEffect}" 
                          style="top: ${top}px; height: 50px; background: ${t.color||'#4F97E9'}; z-index: 15;">
                         ${t.title}<br><span class="opacity-80">${t.startTime}</span>
                     </div>
@@ -1241,7 +1386,7 @@
             }).join('');
         }
 
-        // ==================== 年曆視圖 ====================
+        // ==================== 年曆視圖 (含當月數量顯示) ====================
         function renderYearView(container) {
             const year = currentDate.getFullYear(); document.getElementById('period-title').innerHTML = `${year} 年`;
             const wrapper = document.createElement('div');
@@ -1265,7 +1410,7 @@
             container.appendChild(wrapper);
         }
 
-        // ==================== 右側面板 ====================
+        // ==================== 右側面板 (單日詳細列表) ====================
         function showDayDetail(dateStr) {
             selectedDate = dateStr;
             const d = new Date(dateStr), holiday = getHoliday(dateStr), lunarTxt = getShortLunar(dateStr);
@@ -1279,7 +1424,7 @@
                 list.innerHTML = '<div class="text-center text-slate-400 mt-10 font-bold">目前無行程</div>';
             } else {
                 list.innerHTML = dayTrips.map(t => `
-                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] transition" onclick="openTripModal(${JSON.stringify(t).replace(/"/g,'&quot;')})">
+                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] hover:shadow-md transition-all hover:-translate-y-[1px]" onclick="openTripModal(${JSON.stringify(t).replace(/"/g,'&quot;')})">
                         <div class="w-2 h-full absolute left-0 top-0 rounded-l-2xl" style="background:${t.color||'#4F97E9'}"></div>
                         <div class="font-bold text-[#2C2C54] text-[16px] pl-3">${t.title}</div>
                         ${t.startTime ? `<div class="text-[13px] text-slate-500 font-medium pl-3 mt-1.5 flex items-center gap-1.5"><i class="fa-regular fa-clock"></i>${t.startTime}${t.endTime ? ' - '+t.endTime : ''}</div>` : ''}
@@ -1296,6 +1441,7 @@
             document.getElementById('detail-overlay').classList.add('hidden');
         }
 
+        // ==================== 編輯/新增行程大 Modal ====================
         function openTripModalFromDetail() { openTripModal(null, selectedDate); }
 
         function openTripModal(trip = null, prefillDate = null) {
@@ -1324,7 +1470,7 @@
             if (trip) {
                 editingTripId = trip.id; 
                 repeatSection.classList.add('hidden'); 
-                document.querySelector('.repeat-checkbox').closest('.flex-wrap').style.display = 'none'; // 隱藏重複勾選按鈕區
+                document.querySelector('.repeat-checkbox').closest('.flex-wrap').style.display = 'none'; 
 
                 document.getElementById('start-date').value = trip.startDate || '';
                 document.getElementById('end-date').value = trip.endDate || '';
@@ -1349,7 +1495,7 @@
             } else {
                 editingTripId = null; 
                 document.getElementById('repeat-end-type').value = 'forever';
-                document.querySelector('.repeat-checkbox').closest('.flex-wrap').style.display = 'flex'; // 顯示重複勾選按鈕區
+                document.querySelector('.repeat-checkbox').closest('.flex-wrap').style.display = 'flex'; 
                 toggleRepeatOptions();
 
                 modalTitle.textContent = '新增行程'; 
@@ -1380,24 +1526,11 @@
             });
         }
 
-        // ==================== Navigation ====================
-        function prevPeriod() {
-            if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() - 1);
-            else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
-            else currentDate.setFullYear(currentDate.getFullYear() - 1);
-            renderCurrentView();
-        }
-        function nextPeriod() {
-            if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() + 1);
-            else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7);
-            else currentDate.setFullYear(currentDate.getFullYear() + 1);
-            renderCurrentView();
-        }
-        function goToday() { currentDate = new Date(); renderCurrentView(); }
-
         window.onload = () => { 
             switchView('month');
             checkUserAndInitialize(); 
+            // 背景自動抓取政府最新公佈的行政機關辦公日曆表 (補班、國定假日等)
+            fetchTaiwanHolidaysDynamic();
         };
     </script>
 </body>
