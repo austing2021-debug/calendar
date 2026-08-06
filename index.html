@@ -41,7 +41,6 @@
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-thumb { background: #E8E3FF; border-radius: 10px; }
 
-        /* 資訊預覽卡片顯示動畫 */
         .popover-enter { animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
         @keyframes popIn {
             0% { opacity: 0; transform: scale(0.95) translateY(-5px); }
@@ -52,7 +51,7 @@
 <body class="flex flex-col h-screen overflow-hidden w-full max-w-full">
 
     <div class="h-14 md:h-16 border-b bg-white px-2 md:px-6 flex items-center justify-between flex-shrink-0 z-40 relative shadow-sm w-full gap-2">
-        <div class="flex items-center gap-x-1.5 md:gap-x-2 flex-shrink-0 z-10">
+        <div class="flex items-center gap-x-1.5 md:gap-x-2 flex-shrink-0 z-20">
             <button onclick="toggleSidebar()" class="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center text-[#2C2C54] border-2 border-[#2C2C54] rounded-full hover:bg-slate-50 transition">
                 <i class="fa-solid fa-bars text-[13px] md:text-lg"></i>
             </button>
@@ -64,7 +63,8 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-center gap-x-1.5 md:gap-x-3 flex-1 min-w-0 overflow-x-auto no-scrollbar">
+        <!-- 修正：加入 relative z-20，強制此區塊顯示在最上層，避免左右區塊的透明邊界蓋住按鈕導致無法點擊 -->
+        <div class="flex items-center justify-center gap-x-1.5 md:gap-x-3 flex-1 min-w-0 overflow-x-auto no-scrollbar relative z-20">
             <div class="view-group flex flex-shrink-0">
                 <button onclick="switchView('week')" id="btn-week" class="view-btn px-2.5 md:px-4 py-0.5 md:py-1 text-[11px] md:text-sm">週</button>
                 <button onclick="switchView('month')" id="btn-month" class="view-btn active px-2.5 md:px-4 py-0.5 md:py-1 text-[11px] md:text-sm">月</button>
@@ -82,7 +82,7 @@
             <button onclick="goToday()" class="hidden md:block px-3 py-1 text-sm border border-[#E8E3FF] rounded-full text-[#2C2C54] hover:bg-slate-50 transition font-medium flex-shrink-0">今天</button>
         </div>
 
-        <div class="flex items-center flex-shrink-0 z-10 gap-x-1 md:gap-x-2">
+        <div class="flex items-center flex-shrink-0 z-20 gap-x-1 md:gap-x-2">
             <button onclick="refreshData()" class="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center text-[#2C2C54] rounded-full hover:bg-slate-100 transition" title="重新整理同步">
                 <i class="fa-solid fa-rotate-right text-[14px] md:text-base"></i>
             </button>
@@ -279,6 +279,7 @@
                     <div class="flex flex-wrap gap-2.5 md:gap-3" id="color-picker"></div>
                 </div>
                 <div class="flex gap-3 pt-3 sticky bottom-0 bg-white pb-2 border-t mt-4 min-w-0 shrink-0">
+                    <button type="button" id="delete-trip-btn" onclick="deleteTrip()" class="hidden w-12 flex items-center justify-center py-2 border border-red-200 text-red-500 rounded-xl hover:bg-red-50 transition-colors"><i class="fa-solid fa-trash"></i></button>
                     <button type="button" onclick="closeTripModal()" class="flex-1 py-2.5 text-[13px] md:text-base border border-[#E8E3FF] rounded-xl text-[#2C2C54] hover:bg-slate-50 transition-colors font-medium">取消</button>
                     <button type="submit" id="save-trip-btn" class="flex-1 py-2.5 text-[13px] md:text-base text-white rounded-xl font-semibold shadow-sm hover:opacity-90 transition-opacity bg-[#4F97E9]">儲存</button>
                 </div>
@@ -322,7 +323,6 @@
         let shoppingItems = [];
         let allRawTrips = []; 
 
-        // ==================== Popover Data ====================
         let currentPopoverTrip = null;
 
         function showLoading() { document.getElementById('loading-overlay').classList.remove('hidden'); }
@@ -598,7 +598,7 @@
                     dateDisplay += ` ~ ${endParts[1]}/${endParts[2]}`;
                 }
                 return `
-                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg" onclick="openTripModal(${JSON.stringify(t).replace(/"/g,'&quot;')})">
+                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg event-pill" onclick="openTripModal(${JSON.stringify(t).replace(/"/g,'&quot;')})">
                     <div class="w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5" style="background:${t.color||'#EF8275'}"></div>
                     <div class="flex-col min-w-0 leading-tight flex">
                         <span class="font-bold truncate text-[#2C2C54] text-[13px]">${t.title}</span>
@@ -779,7 +779,6 @@
 
             popover.classList.remove('hidden');
             
-            // 計算彈出卡片位置，避免超出螢幕邊界
             let x = e.clientX;
             let y = e.clientY + 15;
             const popWidth = popover.offsetWidth || 320;
@@ -1014,7 +1013,7 @@
             fetchTrips();
         }
 
-        // ==================== Render Core & Holidays ====================
+        // ==================== Render Core & Navigation ====================
         let currentDate = new Date();
         let currentView = 'month'; 
         let selectedDate = null;
@@ -1032,24 +1031,20 @@
         const WEEKDAYS = ['週日','週一','週二','週三','週四','週五','週六'];
         const EN_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         
-        // 預先寫死近期的假表 (避免 API 突然失效)
         let TAIWAN_HOLIDAYS = { 
             "2026-01-01":"元旦","2026-02-17":"除夕","2026-02-18":"春節",
             "2026-04-03":"兒童節","2026-04-04":"清明節","2026-06-19":"端午節",
             "2026-09-25":"中秋節","2026-10-10":"國慶日" 
         };
 
-        // 自動從開放資料爬取中華民國最新休假資料 (含未來年份)
         async function fetchTaiwanHolidaysDynamic() {
             try {
-                // 使用政府資料開放平臺的 API (新北市政府代理的行政機關休假資料，更新穩定)
                 const res = await fetch('https://data.ntpc.gov.tw/api/datasets/308DCD75-6434-45BC-A950-5847B36BF967/json?page=0&size=2000');
                 if(!res.ok) return;
                 const data = await res.json();
                 
                 let hasNewData = false;
                 data.forEach(day => {
-                    // 只記錄「是」假日且有具體節日名稱的日子 (不顯示單純的週末)
                     if (day.isHoliday === '是' && day.name && day.name.trim() !== '') {
                         const dateStr = day.date.replace(/\//g, '-');
                         TAIWAN_HOLIDAYS[dateStr] = day.name.trim();
@@ -1057,7 +1052,6 @@
                     }
                 });
                 
-                // 若成功抓到資料，重新渲染畫面以顯示最新節慶
                 if(hasNewData) renderCurrentView();
             } catch(e) {
                 console.log("自動抓取政府節慶資料失敗，將繼續使用預設節日。", e);
@@ -1093,443 +1087,29 @@
             else renderYearView(c);
         }
 
-        // ==================== 月曆視圖 (含跨日連續無縫接軌渲染) ====================
-        function renderMonthView(container) {
-            const year = currentDate.getFullYear(), month = currentDate.getMonth();
-            document.getElementById('period-title').innerHTML = `${year}年 ${month + 1}月`;
+        document.getElementById('btn-prev').addEventListener('click', prevPeriod);
+        document.getElementById('btn-next').addEventListener('click', nextPeriod);
+        document.getElementById('btn-today').addEventListener('click', goToday);
+        document.getElementById('btn-today-text').addEventListener('click', goToday);
+        document.getElementById('period-title').addEventListener('click', goToday);
 
-            const wrapper = document.createElement('div');
-            wrapper.className = 'flex-1 flex flex-col h-full min-h-0 md:border-l md:border-t md:border-[#E8E3FF] bg-white md:rounded-lg md:shadow-sm overflow-hidden w-full';
-            wrapper.innerHTML = `
-                <div class="grid grid-cols-7 flex-shrink-0 bg-white w-full">
-                    ${WEEKDAYS.map(d => `<div class="text-center text-[10px] md:text-[13px] py-1.5 md:py-2 text-slate-500 font-bold border-r border-b border-[#E8E3FF]">${d}</div>`).join('')}
-                </div>
-                <div id="month-grid" class="flex-1 grid grid-cols-7 grid-rows-6 min-h-0 w-full bg-white"></div>
-            `;
-            container.appendChild(wrapper);
-            const grid = wrapper.querySelector('#month-grid');
-
-            const firstDay = new Date(year, month, 1).getDay();
-            const daysInMonth = new Date(year, month + 1, 0).getDate();
-            const daysInPrev = new Date(year, month, 0).getDate();
-            const todayStr = new Date().toISOString().split('T')[0];
-
-            const calendarDays = [];
-            for (let i = 0; i < 42; i++) {
-                let dayNum, cellDateStr, isCurrent = true, cellY = year, cellM = month;
-                if (i < firstDay) {
-                    dayNum = daysInPrev - firstDay + i + 1; cellM = month - 1 < 0 ? 11 : month - 1; cellY = month - 1 < 0 ? year - 1 : year; isCurrent = false;
-                } else if (i >= firstDay + daysInMonth) {
-                    dayNum = i - (firstDay + daysInMonth) + 1; cellM = month + 1 > 11 ? 0 : month + 1; cellY = month + 1 > 11 ? year + 1 : year; isCurrent = false;
-                } else {
-                    dayNum = i - firstDay + 1;
-                    cellDateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
-                }
-                if (!cellDateStr) cellDateStr = `${cellY}-${String(cellM+1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
-                
-                calendarDays.push({ dateStr: cellDateStr, dayNum, isCurrent });
-            }
-
-            for (let w = 0; w < 6; w++) {
-                const weekDays = calendarDays.slice(w * 7, (w + 1) * 7);
-                const weekStart = weekDays[0].dateStr;
-                const weekEnd = weekDays[6].dateStr;
-
-                let weekEvents = trips.filter(t => t.startDate <= weekEnd && (t.endDate || t.startDate) >= weekStart);
-                
-                weekEvents.sort((a, b) => {
-                    if (a.startDate !== b.startDate) return a.startDate.localeCompare(b.startDate);
-                    const aIsAllDay = !a.startTime;
-                    const bIsAllDay = !b.startTime;
-                    if (aIsAllDay && !bIsAllDay) return -1;
-                    if (!aIsAllDay && bIsAllDay) return 1;
-                    const lenA = new Date(a.endDate || a.startDate) - new Date(a.startDate);
-                    const lenB = new Date(b.endDate || b.startDate) - new Date(b.startDate);
-                    return lenB - lenA;
-                });
-
-                const slots = [];
-                weekEvents.forEach(evt => {
-                    let placed = false;
-                    for (let i = 0; i < slots.length; i++) {
-                        const overlap = slots[i].some(e => {
-                            return (evt.startDate <= (e.endDate || e.startDate)) && ((evt.endDate || evt.startDate) >= e.startDate);
-                        });
-                        if (!overlap) {
-                            slots[i].push(evt);
-                            evt._slot = i;
-                            placed = true;
-                            break;
-                        }
-                    }
-                    if (!placed) {
-                        slots.push([evt]);
-                        evt._slot = slots.length - 1;
-                    }
-                });
-
-                const maxSlot = Math.min(slots.length, 4);
-
-                weekDays.forEach((dayData, idx) => {
-                    const cell = document.createElement('div');
-                    cell.className = `calendar-cell flex flex-col pt-1 pb-0.5 group min-h-[60px] md:min-h-[70px] w-full border-r border-b border-[#E8E3FF] relative`;
-                    
-                    const isWeekend = (idx === 0 || idx === 6);
-                    
-                    if (!dayData.isCurrent) cell.classList.add('bg-other-month');
-                    else if (isWeekend) cell.classList.add('bg-current-weekend');
-                    else cell.classList.add('bg-current-weekday');
-
-                    if (dayData.dateStr === todayStr) cell.classList.add('is-today');
-
-                    const holiday = getHoliday(dayData.dateStr), lunarTxt = getShortLunar(dayData.dateStr);
-                    let badgeHtml = holiday ? `<span class="holiday-badge">${holiday}</span>` : `<span class="lunar-badge">${lunarTxt}</span>`;
-                    const dateTextColorClass = isWeekend ? 'text-[#FF4C4C] font-black' : 'text-[#2C2C54] font-bold';
-
-                    cell.innerHTML = `
-                        <div class="flex flex-col md:flex-row md:items-start justify-between mb-0.5 md:mb-1 px-0.5 md:px-1 flex-shrink-0 gap-y-[2px]">
-                            <span class="date-text ${dateTextColorClass} text-[13px] md:text-[16px] transition-colors leading-none">${dayData.dayNum}</span>
-                            <div>${badgeHtml}</div>
-                        </div>
-                        <div class="trips-wrap flex-1 flex flex-col gap-y-[2px] mt-0.5 relative z-10 w-full"></div>
-                    `;
-                    
-                    const wrap = cell.querySelector('.trips-wrap');
-                    let dayEventsCount = weekEvents.filter(e => e.startDate <= dayData.dateStr && (e.endDate || e.startDate) >= dayData.dateStr).length;
-
-                    for(let i=0; i<maxSlot; i++) {
-                        const evt = slots[i] ? slots[i].find(e => e.startDate <= dayData.dateStr && (e.endDate || e.startDate) >= dayData.dateStr) : null;
-                        if (evt) {
-                            const p = document.createElement('div');
-                            const isStart = dayData.dateStr === evt.startDate || idx === 0;
-                            const isEnd = dayData.dateStr === (evt.endDate || evt.startDate) || idx === 6;
-
-                            let borderRadius = 'border-radius: 0;';
-                            if (isStart && isEnd) borderRadius = 'border-radius: 4px;';
-                            else if (isStart) borderRadius = 'border-radius: 4px 0 0 4px;';
-                            else if (isEnd) borderRadius = 'border-radius: 0 4px 4px 0;';
-
-                            const stretchStyle = isEnd ? 'width: calc(100% - 2px); margin: 0 1px;' : 'width: calc(100% + 1px); margin-left: 1px;';
-                            const paddingStyle = 'padding-left: 4px; padding-right: 4px;';
-                            
-                            // 新增：加入 hover 浮動特效
-                            const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all';
-
-                            p.style.cssText = `background-color: ${evt.color || '#4F97E9'}; color: #fff; height: 18px; line-height: 18px; font-size: 11px; ${borderRadius} ${stretchStyle} ${paddingStyle} position: relative; cursor: pointer;`;
-                            p.className = hoverEffect;
-                            
-                            if (isStart) {
-                                p.innerHTML = `<span class="truncate w-full block font-bold text-left drop-shadow-sm pointer-events-none">${evt.title}</span>`;
-                            } else {
-                                p.innerHTML = `<span class="truncate w-full block opacity-0 text-left pointer-events-none">${evt.title}</span>`;
-                            }
-
-                            // 修改：點擊改為顯示 Popover 預覽卡片
-                            p.onclick = e => { showEventPopover(e, evt); };
-                            wrap.appendChild(p);
-                        } else {
-                            const spacer = document.createElement('div');
-                            spacer.style.cssText = 'height: 18px; width: 100%; pointer-events: none;';
-                            wrap.appendChild(spacer);
-                        }
-                    }
-                    if (dayEventsCount > maxSlot) {
-                        wrap.innerHTML += `<div class="text-[9px] md:text-[10px] text-slate-500 px-1 font-bold mt-auto truncate">+${dayEventsCount - maxSlot} 更多</div>`;
-                    }
-
-                    // 點擊空白處開啟單日詳細側邊欄
-                    cell.onclick = (e) => { 
-                        if (!e.target.closest('div[style*="background-color"]')) showDayDetail(dayData.dateStr); 
-                    };
-                    grid.appendChild(cell);
-                });
-            }
+        function prevPeriod() {
+            if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() - 1);
+            else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
+            else currentDate.setFullYear(currentDate.getFullYear() - 1);
+            renderCurrentView();
         }
-
-        // ==================== 週曆視圖 (含無縫接軌與 Hover) ====================
-        function renderWeekView(container) {
-            const year = currentDate.getFullYear(), month = currentDate.getMonth(), day = currentDate.getDate();
-            const sunday = new Date(year, month, day); sunday.setDate(sunday.getDate() - sunday.getDay());
-            
-            const dates = [];
-            for (let i = 0; i < 7; i++) {
-                const d = new Date(sunday); d.setDate(d.getDate() + i);
-                dates.push(d.toISOString().split('T')[0]);
-            }
-            
-            const startParts = dates[0].slice(5).split('-');
-            const endParts = dates[6].slice(5).split('-');
-            const startDateStr = `${parseInt(startParts[0])}/${parseInt(startParts[1])}`;
-            const endDateStr = `${parseInt(endParts[0])}/${parseInt(endParts[1])}`;
-            document.getElementById('period-title').innerHTML = `${startDateStr} ~ ${endDateStr}`;
-            
-            let headerHTML = '';
-            
-            dates.forEach((dateStr, idx) => {
-                const dObj = new Date(dateStr), dayNum = dObj.getDate();
-                const lunarTxt = getShortLunar(dateStr);
-                const dayColor = (idx === 0 || idx === 6) ? 'text-[#FF4C4C] font-black' : 'text-[#2C2C54] font-black';
-                
-                headerHTML += `
-                    <div class="flex flex-col items-center justify-center py-2 border-r border-[#E8E3FF]">
-                        <span class="text-[9px] md:text-xs text-slate-500 font-bold">${WEEKDAYS[idx]}</span>
-                        <span class="text-base md:text-xl ${dayColor} mt-1">${dayNum}</span>
-                        <span class="text-[8px] md:text-[10px] font-bold text-slate-400 mt-1">${lunarTxt}</span>
-                    </div>
-                `;
-            });
-
-            const weekStart = dates[0];
-            const weekEnd = dates[6];
-            const allDayTrips = trips.filter(t => !t.startTime && t.startDate <= weekEnd && (t.endDate || t.startDate) >= weekStart);
-            allDayTrips.sort((a,b) => {
-                if (a.startDate !== b.startDate) return a.startDate.localeCompare(b.startDate);
-                const lenA = new Date(a.endDate || a.startDate) - new Date(a.startDate);
-                const lenB = new Date(b.endDate || b.startDate) - new Date(b.startDate);
-                return lenB - lenA;
-            });
-
-            const slots = [];
-            allDayTrips.forEach(evt => {
-                let placed = false;
-                for (let i = 0; i < slots.length; i++) {
-                    const overlap = slots[i].some(e => {
-                        return (evt.startDate <= (e.endDate || e.startDate)) && ((evt.endDate || evt.startDate) >= e.startDate);
-                    });
-                    if (!overlap) {
-                        slots[i].push(evt);
-                        evt._slot = i;
-                        placed = true;
-                        break;
-                    }
-                }
-                if (!placed) {
-                    slots.push([evt]);
-                    evt._slot = slots.length - 1;
-                }
-            });
-            const maxSlot = slots.length;
-
-            let allDayHTML = '';
-            dates.forEach((dateStr, idx) => {
-                let dayPills = '';
-                for(let i=0; i<maxSlot; i++) {
-                    const evt = slots[i] ? slots[i].find(e => e.startDate <= dateStr && (e.endDate || e.startDate) >= dateStr) : null;
-                    if (evt) {
-                        const isStart = dateStr === evt.startDate || idx === 0;
-                        const isEnd = dateStr === (evt.endDate || evt.startDate) || idx === 6;
-                        let br = 'border-radius: 0;';
-                        if(isStart && isEnd) br = 'border-radius: 4px;';
-                        else if(isStart) br = 'border-radius: 4px 0 0 4px;';
-                        else if(isEnd) br = 'border-radius: 0 4px 4px 0;';
-
-                        const width = isEnd ? 'calc(100% - 2px)' : 'calc(100% + 1px)';
-                        const margin = isEnd ? '0 1px' : '0 0 0 1px';
-                        const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all';
-
-                        dayPills += `<div onclick="showEventPopover(event, ${JSON.stringify(evt).replace(/"/g,'&quot;')})" class="text-[9px] md:text-[11px] px-1 font-bold cursor-pointer truncate mb-[2px] ${hoverEffect}" style="background:${evt.color||'#EF8275'}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? evt.title : '<span class="opacity-0 pointer-events-none">'+evt.title+'</span>'}</div>`;
-                    } else {
-                        dayPills += `<div style="height:18px; margin-bottom:2px; pointer-events:none;"></div>`;
-                    }
-                }
-                if(getHoliday(dateStr)) dayPills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-[2px] truncate mx-1">${getHoliday(dateStr)}</div>` + dayPills;
-
-                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="if(!event.target.closest('div[style*=\\'background\\']')) showDayDetail('${dateStr}')">${dayPills}</div>`;
-            });
-
-            const timeLabels = [];
-            for(let i=0; i<24; i++) {
-                let label = '';
-                if(i===0) label = '凌晨12'; else if(i<12) label = `上午${i}`; else if(i===12) label = '中午12'; else label = `下午${i-12}`;
-                timeLabels.push(`<div class="time-slot flex justify-end pr-1 md:pr-2 pt-1 text-[8px] md:text-[10px] font-bold text-slate-400 border-r border-[#E8E3FF]">${label}</div>`);
-            }
-
-            const wrapper = document.createElement('div');
-            wrapper.className = 'flex-1 flex flex-col bg-[#fafafa] md:rounded-lg border-y md:border border-[#E8E3FF] overflow-hidden min-h-0 shadow-sm w-full';
-            wrapper.innerHTML = `
-                <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] border-b border-[#E8E3FF] flex-shrink-0 bg-white z-10 w-full overflow-visible">
-                    <div class="border-r border-[#E8E3FF]"></div>
-                    ${headerHTML}
-                </div>
-                <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] border-b border-[#E8E3FF] flex-shrink-0 bg-white z-10 min-h-[35px] w-full overflow-visible">
-                    <div class="border-r border-[#E8E3FF] text-[8px] md:text-xs font-bold text-slate-400 flex items-center justify-center bg-slate-50">全天</div>
-                    ${allDayHTML}
-                </div>
-                <div class="flex-1 overflow-y-auto relative bg-white w-full">
-                    <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] relative min-h-[1440px] w-full">
-                        <div class="bg-slate-50 relative z-10">${timeLabels.join('')}</div>
-                        ${dates.map(dateStr => `
-                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="if(!event.target.closest('.event-pill')) showDayDetail('${dateStr}')">
-                                ${generateTimeTripsHTML(dateStr)}
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-            `;
-            container.appendChild(wrapper);
-            wrapper.querySelector('.overflow-y-auto').scrollTop = 8 * 60;
+        function nextPeriod() {
+            if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() + 1);
+            else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7);
+            else currentDate.setFullYear(currentDate.getFullYear() + 1);
+            renderCurrentView();
         }
-
-        function generateTimeTripsHTML(dateStr) {
-            const timedTrips = trips.filter(t => t.startTime && t.startDate <= dateStr && (t.endDate || t.startDate) >= dateStr);
-            return timedTrips.map(t => {
-                const [h, m] = t.startTime.split(':').map(Number);
-                const top = h * 60 + m;
-                const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all event-pill';
-                return `
-                    <div onclick="showEventPopover(event, ${JSON.stringify(t).replace(/"/g,'&quot;')})" 
-                         class="absolute left-0.5 right-0.5 md:left-1 md:right-1 rounded p-0.5 md:p-1.5 text-white text-[8px] md:text-[11px] font-bold leading-tight cursor-pointer shadow-sm overflow-hidden ${hoverEffect}" 
-                         style="top: ${top}px; height: 50px; background: ${t.color||'#4F97E9'}; z-index: 15;">
-                        ${t.title}<br><span class="opacity-80">${t.startTime}</span>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // ==================== 年曆視圖 (含當月數量顯示) ====================
-        function renderYearView(container) {
-            const year = currentDate.getFullYear(); document.getElementById('period-title').innerHTML = `${year} 年`;
-            const wrapper = document.createElement('div');
-            wrapper.className = 'flex-1 grid grid-cols-3 md:grid-cols-4 grid-rows-4 md:grid-rows-3 gap-2 md:gap-4 h-full min-h-0 pb-4 overflow-y-auto px-2 md:px-0 pt-2';
-            
-            for (let m = 0; m < 12; m++) {
-                const monthStart = `${year}-${String(m+1).padStart(2,'0')}-01`;
-                const lastDay = new Date(year, m+1, 0).getDate();
-                const monthEnd = `${year}-${String(m+1).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`;
-                
-                const monthEvents = trips.filter(t => t.startDate <= monthEnd && (t.endDate || t.startDate) >= monthStart);
-                const count = monthEvents.length;
-                const countHtml = count > 0 ? `<div class="mt-2 text-[10px] md:text-xs font-bold text-[#4F97E9] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">${count} 個活動</div>` : `<div class="mt-2 text-[10px] md:text-xs font-bold text-slate-300 px-2 py-0.5">無活動</div>`;
-
-                const mini = document.createElement('div');
-                mini.className = 'bg-white border border-[#E8E3FF] rounded-2xl cursor-pointer shadow-sm hover:shadow-md hover:border-[#4F97E9] flex flex-col items-center justify-center transition-all hover:-translate-y-1 h-full min-h-[100px] md:min-h-[120px]';
-                mini.innerHTML = `<div class="font-black text-[#2C2C54] text-xl md:text-3xl mb-0.5 md:mb-1">${m+1} <span class="text-xs md:text-lg">月</span></div><div class="text-[10px] md:text-sm text-slate-400 font-bold uppercase tracking-wider">${EN_MONTH_NAMES[m]}</div>${countHtml}`;
-                mini.onclick = () => { currentDate = new Date(year, m, 1); switchView('month'); };
-                wrapper.appendChild(mini);
-            }
-            container.appendChild(wrapper);
-        }
-
-        // ==================== 右側面板 (單日詳細列表) ====================
-        function showDayDetail(dateStr) {
-            selectedDate = dateStr;
-            const d = new Date(dateStr), holiday = getHoliday(dateStr), lunarTxt = getShortLunar(dateStr);
-            let badgeHtml = holiday ? `<span class="bg-[#F0958B] text-white text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${holiday}</span>` : `<span class="bg-[#ffffff] text-black border border-slate-300 text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${lunarTxt}</span>`;
-            
-            document.getElementById('detail-date-title').innerHTML = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${WEEKDAYS[d.getDay()]}) ${badgeHtml}`;
-            
-            const list = document.getElementById('detail-events-list');
-            const dayTrips = getTripsForDate(dateStr);
-            if (dayTrips.length === 0) {
-                list.innerHTML = '<div class="text-center text-slate-400 mt-10 font-bold">目前無行程</div>';
-            } else {
-                list.innerHTML = dayTrips.map(t => `
-                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] hover:shadow-md transition-all hover:-translate-y-[1px]" onclick="openTripModal(${JSON.stringify(t).replace(/"/g,'&quot;')})">
-                        <div class="w-2 h-full absolute left-0 top-0 rounded-l-2xl" style="background:${t.color||'#4F97E9'}"></div>
-                        <div class="font-bold text-[#2C2C54] text-[16px] pl-3">${t.title}</div>
-                        ${t.startTime ? `<div class="text-[13px] text-slate-500 font-medium pl-3 mt-1.5 flex items-center gap-1.5"><i class="fa-regular fa-clock"></i>${t.startTime}${t.endTime ? ' - '+t.endTime : ''}</div>` : ''}
-                    </div>
-                `).join('');
-            }
-            
-            document.getElementById('day-detail-panel').classList.remove('translate-x-full');
-            document.getElementById('detail-overlay').classList.remove('hidden');
-        }
-
-        function closeDayDetail() {
-            document.getElementById('day-detail-panel').classList.add('translate-x-full');
-            document.getElementById('detail-overlay').classList.add('hidden');
-        }
-
-        // ==================== 編輯/新增行程大 Modal ====================
-        function openTripModalFromDetail() { openTripModal(null, selectedDate); }
-
-        function openTripModal(trip = null, prefillDate = null) {
-            document.getElementById('trip-modal').classList.remove('hidden');
-            document.getElementById('trip-modal').classList.add('flex');
-            document.getElementById('trip-form').reset();
-            
-            const saveBtn = document.getElementById('save-trip-btn');
-            const deleteBtn = document.getElementById('delete-trip-btn');
-            const modalTitle = document.getElementById('modal-title');
-            const formInputs = document.querySelectorAll('#trip-form input:not([type="checkbox"]):not([type="radio"]), #trip-form textarea, #trip-form select');
-            const repeatSection = document.getElementById('repeat-options');
-            
-            formInputs.forEach(input => {
-                input.disabled = false;
-                input.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-            });
-            
-            saveBtn.classList.remove('hidden');
-
-            document.getElementById('all-day-checkbox').checked = false;
-            document.querySelectorAll('.repeat-checkbox').forEach(box => box.checked = false);
-            toggleRepeatOptions();
-            toggleAllDay();
-
-            if (trip) {
-                editingTripId = trip.id; 
-                repeatSection.classList.add('hidden'); 
-                document.querySelector('.repeat-checkbox').closest('.flex-wrap').style.display = 'none'; 
-
-                document.getElementById('start-date').value = trip.startDate || '';
-                document.getElementById('end-date').value = trip.endDate || '';
-                document.getElementById('end-date').min = trip.startDate || ''; 
-                
-                if (!trip.startTime && !trip.endTime && trip.startDate !== trip.endDate) {
-                    document.getElementById('all-day-checkbox').checked = true;
-                    toggleAllDay();
-                } else {
-                    document.getElementById('start-time').value = trip.startTime || '';
-                    document.getElementById('end-time').value = trip.endTime || '';
-                }
-                
-                modalTitle.textContent = '編輯行程'; 
-                saveBtn.textContent = '更新';
-                deleteBtn.classList.remove('hidden');
-                
-                document.getElementById('trip-title').value = trip.title || '';
-                document.getElementById('location').value = trip.location || '';
-                document.getElementById('trip-desc').value = trip.description || '';
-                if (trip.color) { selectedColor = trip.color; }
-            } else {
-                editingTripId = null; 
-                document.getElementById('repeat-end-type').value = 'forever';
-                document.querySelector('.repeat-checkbox').closest('.flex-wrap').style.display = 'flex'; 
-                toggleRepeatOptions();
-
-                modalTitle.textContent = '新增行程'; 
-                saveBtn.textContent = '儲存';
-                deleteBtn.classList.add('hidden');
-                const d = prefillDate || new Date().toISOString().split('T')[0];
-                document.getElementById('start-date').value = d; 
-                document.getElementById('end-date').value = d;
-                document.getElementById('end-date').min = d; 
-            }
-            initColorPicker();
-        }
-
-        function closeTripModal() {
-            document.getElementById('trip-modal').classList.remove('flex'); document.getElementById('trip-modal').classList.add('hidden');
-        }
-
-        function initColorPicker() {
-            const c = document.getElementById('color-picker'); c.innerHTML = '';
-            NEW_COLORS.forEach(item => {
-                const s = document.createElement('div');
-                s.className = `w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-[13px] shadow-sm cursor-pointer transition ${item.color === selectedColor ? 'ring-2 ring-offset-2 ring-[#2C2C54] scale-110' : 'hover:scale-110'}`;
-                s.style.backgroundColor = item.color; 
-                s.style.textShadow = '0px 0px 2px rgba(0,0,0,0.3)';
-                s.innerText = item.label;
-                s.onclick = () => { selectedColor = item.color; initColorPicker(); }; 
-                c.appendChild(s);
-            });
-        }
+        function goToday() { currentDate = new Date(); renderCurrentView(); }
 
         window.onload = () => { 
             switchView('month');
             checkUserAndInitialize(); 
-            // 背景自動抓取政府最新公佈的行政機關辦公日曆表 (補班、國定假日等)
             fetchTaiwanHolidaysDynamic();
         };
     </script>
