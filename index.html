@@ -91,7 +91,7 @@
         </div>
 
         <div class="flex items-center flex-shrink-0 gap-x-1 md:gap-x-2 relative z-20">
-            <button type="button" onclick="refreshData()" class="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center text-[#2C2C54] rounded-full hover:bg-slate-100 transition cursor-pointer" title="重新整理同步">
+            <button type="button" onclick="refreshData()" class="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center text-[#2C2C54] rounded-full hover:bg-slate-100 transition cursor-pointer" title="重新整理">
                 <i class="fa-solid fa-rotate-right text-[14px] md:text-base pointer-events-none"></i>
             </button>
 
@@ -103,7 +103,7 @@
                 <div class="hidden md:block text-sm font-bold text-[#2C2C54] text-right pointer-events-none"><div id="header-name" class="leading-tight"></div></div>
                 <img id="header-avatar" class="w-8 h-8 md:w-9 md:h-9 rounded-full object-cover border border-slate-200 pointer-events-none" alt="">
                 <button type="button" id="profile-menu" onclick="signOut()" class="absolute top-12 right-0 w-max text-red-500 hidden transition px-4 py-2.5 bg-white shadow-xl border border-slate-100 rounded-xl text-sm font-bold z-50">
-                    <i class="fa-solid fa-sign-out-alt mr-1"></i> 登出切換帳號
+                    <i class="fa-solid fa-sign-out-alt mr-1"></i> 登出帳號
                 </button>
             </div>
         </div>
@@ -180,7 +180,7 @@
     <div id="day-detail-panel" class="fixed inset-y-0 right-0 w-full md:w-[380px] bg-white shadow-2xl border-l transform translate-x-full transition-transform duration-300 z-[60] flex flex-col">
         <div class="p-5 border-b flex justify-between items-center bg-white z-10 mt-safe md:mt-0">
             <div class="font-bold text-[19px] text-[#2C2C54] flex items-center gap-3" id="detail-date-title"></div>
-            <button onclick="closeDayDetail()" class="text-slate-400 hover:text-slate-600 text-xl px-2 transition-colors cursor-pointer"><i class="fa-solid fa-times"></i></button>
+            <button type="button" onclick="closeDayDetail()" class="text-slate-400 hover:text-slate-600 text-xl px-2 transition-colors cursor-pointer"><i class="fa-solid fa-times"></i></button>
         </div>
         <div class="flex-1 overflow-y-auto p-5 space-y-4 bg-[#FFFCF2]" id="detail-events-list"></div>
         <div class="p-5 bg-white border-t z-10">
@@ -803,7 +803,7 @@
         }
 
         function showEventPopover(e, trip) {
-            e.stopPropagation();
+            if(e) e.stopPropagation();
             currentPopoverTrip = trip;
             const popover = document.getElementById('event-popover');
             
@@ -1060,33 +1060,38 @@
         function getTaiwanHoliday(dateStr) {
             try {
                 const d = new Date(dateStr);
-                const solar = Solar.fromDate(d);
-                const lunar = Lunar.fromDate(d);
+                const sMonth = d.getMonth() + 1;
+                const sDay = d.getDate();
                 
-                const sMonth = solar.getMonth();
-                const sDay = solar.getDay();
-                const lMonth = lunar.getMonth();
-                const lDay = lunar.getDay();
-                const jieQi = lunar.getJieQi(); 
+                let lMonth, lDay, jieQi = "";
+                try {
+                    const lunar = Lunar.fromDate(d);
+                    lMonth = lunar.getMonth();
+                    lDay = lunar.getDay();
+                    jieQi = lunar.getJieQi();
+                } catch(e) {}
 
                 if (sMonth === 1 && sDay === 1) return "元旦";
                 if (sMonth === 2 && sDay === 28) return "和平紀念日";
                 if (sMonth === 4 && sDay === 4) return "兒童節"; 
-                if (jieQi === "清明") return "清明節";
                 if (sMonth === 5 && sDay === 1) return "勞動節";
                 if (sMonth === 10 && sDay === 10) return "國慶日";
+                if (jieQi === "清明") return "清明節";
 
-                const nextDay = new Date(d);
-                nextDay.setDate(d.getDate() + 1);
-                const nextLunar = Lunar.fromDate(nextDay);
-                if (nextLunar.getMonth() === 1 && nextLunar.getDay() === 1) return "除夕";
+                if (lMonth && lDay) {
+                    const nextDay = new Date(d);
+                    nextDay.setDate(d.getDate() + 1);
+                    try {
+                        const nextLunar = Lunar.fromDate(nextDay);
+                        if (nextLunar.getMonth() === 1 && nextLunar.getDay() === 1) return "除夕";
+                    } catch(e) {}
 
-                if (lMonth === 1 && lDay === 1) return "春節";
-                if (lMonth === 1 && lDay === 2) return "初二";
-                if (lMonth === 1 && lDay === 3) return "初三";
-                if (lMonth === 5 && lDay === 5) return "端午節";
-                if (lMonth === 8 && lDay === 15) return "中秋節";
-
+                    if (lMonth === 1 && lDay === 1) return "春節";
+                    if (lMonth === 1 && lDay === 2) return "初二";
+                    if (lMonth === 1 && lDay === 3) return "初三";
+                    if (lMonth === 5 && lDay === 5) return "端午節";
+                    if (lMonth === 8 && lDay === 15) return "中秋節";
+                }
                 return null;
             } catch(e) {
                 return null;
@@ -1222,7 +1227,7 @@
                             <span class="date-text ${dateTextColorClass} text-[13px] md:text-[16px] transition-colors leading-none">${dayData.dayNum}</span>
                             <div>${badgeHtml}</div>
                         </div>
-                        <div class="trips-wrap flex-1 flex flex-col gap-y-[2px] mt-0.5 relative z-10 w-full"></div>
+                        <div class="trips-wrap flex-1 flex flex-col gap-y-[2px] mt-0.5 relative z-10 w-full pointer-events-none"></div>
                     `;
                     
                     const wrap = cell.querySelector('.trips-wrap');
@@ -1248,12 +1253,10 @@
                             else if (isEnd) { w = 'calc(100% - 4px)'; ml = '0px'; } 
                             else { w = 'calc(100% + 1px)'; ml = '0px'; }
 
-                            const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:-translate-y-px transition-all';
-
-                            p.style.cssText = `background-color: ${evt.color || '#4F97E9'}; color: #fff; height: 20px; line-height: 20px; font-size: 11px; ${borderRadius} width: ${w}; margin-left: ${ml}; padding-left: 6px; padding-right: 6px; position: relative; cursor: pointer; margin-bottom: 2px; box-sizing: border-box; transition: all 0.2s ease;`;
+                            p.style.cssText = `background-color: ${evt.color || '#4F97E9'}; color: #fff; height: 20px; line-height: 20px; font-size: 11px; ${borderRadius} width: ${w}; margin-left: ${ml}; padding-left: 6px; padding-right: 6px; position: relative; cursor: pointer; margin-bottom: 2px; box-sizing: border-box; transition: all 0.2s ease; pointer-events: auto;`;
                             if (!isEnd && !isStart && !isWeekend) p.style.zIndex = '11';
-                            p.className = hoverEffect;
                             
+                            p.className = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:-translate-y-px transition-all event-pill';
                             p.dataset.tripId = evt.id;
                             p.onmouseenter = () => highlightTrip(evt.id);
                             p.onmouseleave = () => unhighlightTrip(evt.id);
@@ -1273,11 +1276,11 @@
                         }
                     }
                     if (dayEventsCount > maxSlot) {
-                        wrap.innerHTML += `<div class="text-[9px] md:text-[10px] text-slate-500 px-1 font-bold mt-auto truncate">+${dayEventsCount - maxSlot} 更多</div>`;
+                        wrap.innerHTML += `<div class="text-[9px] md:text-[10px] text-slate-500 px-1 font-bold mt-auto truncate pointer-events-auto">+${dayEventsCount - maxSlot} 更多</div>`;
                     }
 
                     cell.onclick = (e) => { 
-                        if (!e.target.closest('.trips-wrap div[style*="background-color"]')) showDayDetail(dayData.dateStr); 
+                        if (!e.target.closest('.event-pill')) showDayDetail(dayData.dateStr); 
                     };
                     grid.appendChild(cell);
                 });
@@ -1372,7 +1375,7 @@
                 }
                 if(getHoliday(dateStr)) dayPills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-[2px] truncate mx-1">${getHoliday(dateStr)}</div>` + dayPills;
 
-                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="if(!event.target.closest('div[style*=\\'background\\']')) showDayDetail('${dateStr}')">${dayPills}</div>`;
+                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="if(!event.target.closest('.event-pill')) showDayDetail('${dateStr}')">${dayPills}</div>`;
             });
 
             const timeLabels = [];
@@ -1397,7 +1400,7 @@
                     <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] relative min-h-[1440px] w-full">
                         <div class="bg-slate-50 relative z-10">${timeLabels.join('')}</div>
                         ${dates.map(dateStr => `
-                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="if(!event.target.closest('div[style*=\\'background\\']')) showDayDetail('${dateStr}')">
+                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="if(!event.target.closest('.event-pill')) showDayDetail('${dateStr}')">
                                 ${generateTimeTripsHTML(dateStr)}
                             </div>
                         `).join('')}
