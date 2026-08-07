@@ -47,6 +47,7 @@
             100% { opacity: 1; transform: scale(1) translateY(0); }
         }
 
+        /* 跨天行程連動 Hover 特效類別 */
         .trip-hover-active {
             box-shadow: 0 3px 8px rgba(0,0,0,0.3) !important;
             filter: brightness(0.9) !important;
@@ -180,7 +181,7 @@
     <div id="day-detail-panel" class="fixed inset-y-0 right-0 w-full md:w-[380px] bg-white shadow-2xl border-l transform translate-x-full transition-transform duration-300 z-[60] flex flex-col">
         <div class="p-5 border-b flex justify-between items-center bg-white z-10 mt-safe md:mt-0">
             <div class="font-bold text-[19px] text-[#2C2C54] flex items-center gap-3" id="detail-date-title"></div>
-            <button type="button" onclick="closeDayDetail()" class="text-slate-400 hover:text-slate-600 text-xl px-2 transition-colors cursor-pointer"><i class="fa-solid fa-times"></i></button>
+            <button onclick="closeDayDetail()" class="text-slate-400 hover:text-slate-600 text-xl px-2 transition-colors cursor-pointer"><i class="fa-solid fa-times"></i></button>
         </div>
         <div class="flex-1 overflow-y-auto p-5 space-y-4 bg-[#FFFCF2]" id="detail-events-list"></div>
         <div class="p-5 bg-white border-t z-10">
@@ -397,7 +398,7 @@
             handleSwipe(); 
         }, {passive: true});
 
-        // ==================== Auth & Sync ====================
+        // ==================== Auth ====================
         async function refreshData() {
             if (!currentUser) return;
             showLoading();
@@ -555,12 +556,10 @@
             `).join('');
         }
 
-        // ==================== Trips CRUD & Upcoming ====================
-        let editingTripId = null;
-
+        // ==================== Trips CRUD ====================
         async function fetchTrips() {
             if (!currentCalendarId) return hideLoading();
-            const { data } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
+            const { data, error } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
             
             const allRawTrips = data || [];
             
@@ -572,10 +571,19 @@
             }
             
             const normalTrips = allRawTrips.filter(t => t.title !== '___SYSTEM_SHOPPING_LIST___');
+            
+            // 嚴格的安全資料轉換，防止 Null 導致畫面當機
+            const todayFallback = new Date().toISOString().split('T')[0];
             trips = normalTrips.map(t => ({
-                id: t.id, title: t.title, startDate: t.start_date, endDate: t.end_date,
-                startTime: t.start_time, endTime: t.end_time, location: t.location,
-                description: t.description, color: t.color
+                id: t.id, 
+                title: t.title || '未命名行程', 
+                startDate: t.start_date || todayFallback, 
+                endDate: t.end_date || t.start_date || todayFallback,
+                startTime: t.start_time || null, 
+                endTime: t.end_time || null, 
+                location: t.location || '',
+                description: t.description || '', 
+                color: t.color || '#4F97E9'
             }));
             
             hideLoading();
@@ -585,6 +593,7 @@
             if (selectedDate && !document.getElementById('day-detail-panel').classList.contains('translate-x-full')) showDayDetail(selectedDate);
         }
 
+        // ==================== Upcoming ====================
         function toggleUpcoming() {
             isUpcomingExpanded = !isUpcomingExpanded;
             renderUpcoming();
@@ -626,7 +635,7 @@
                     dateDisplay += ` ~ ${endParts[1]}/${endParts[2]}`;
                 }
                 return `
-                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg" onclick="handleEditClick(event, '${t.id}')">
+                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg" onclick="handleEditClickFromList(event, '${t.id}')">
                     <div class="w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5" style="background:${t.color||'#EF8275'}"></div>
                     <div class="flex-col min-w-0 leading-tight flex">
                         <span class="font-bold truncate text-[#2C2C54] text-[13px]">${t.title}</span>
@@ -765,7 +774,14 @@
             closeShoppingModal();
         }
 
-        // ==================== Popover Event Card Logic ====================
+        // ==================== Popover / Cell Click Event Logic ====================
+        
+        // 【核心安全重構】：完全消滅 inline 字串拼接，統一由事件代理判斷
+        function handleCellClick(e, dateStr) {
+            // 如果點擊的是行程 (event-pill)，就不要打開單日詳細側邊欄
+            if (e && e.target && e.target.closest('.event-pill')) return;
+            showDayDetail(dateStr);
+        }
         
         function handlePopoverClick(e, tripId) {
             if (e) e.stopPropagation();
@@ -773,7 +789,7 @@
             if (trip) showEventPopover(e, trip);
         }
         
-        function handleEditClick(e, tripId) {
+        function handleEditClickFromList(e, tripId) {
             if (e) e.stopPropagation();
             const trip = trips.find(t => t.id == tripId);
             if (trip) openTripModal(trip);
@@ -1056,7 +1072,7 @@
         }
 
         // ==================== 節日系統 ====================
-        // 使用程式動態計算台灣國立與農曆節日，不需要依賴外部 API，永遠不會過期。
+        // 使用程式動態計算台灣國曆與農曆節日，不需要依賴外部 API，永遠不會過期。
         function getTaiwanHoliday(dateStr) {
             try {
                 const d = new Date(dateStr);
@@ -1279,9 +1295,7 @@
                         wrap.innerHTML += `<div class="text-[9px] md:text-[10px] text-slate-500 px-1 font-bold mt-auto truncate pointer-events-auto">+${dayEventsCount - maxSlot} 更多</div>`;
                     }
 
-                    cell.onclick = (e) => { 
-                        if (!e.target.closest('.event-pill')) showDayDetail(dayData.dateStr); 
-                    };
+                    cell.onclick = (e) => { handleCellClick(e, dayData.dateStr); };
                     grid.appendChild(cell);
                 });
             }
@@ -1375,7 +1389,7 @@
                 }
                 if(getHoliday(dateStr)) dayPills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-[2px] truncate mx-1">${getHoliday(dateStr)}</div>` + dayPills;
 
-                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="if(!event.target.closest('.event-pill')) showDayDetail('${dateStr}')">${dayPills}</div>`;
+                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="handleCellClick(event, '${dateStr}')">${dayPills}</div>`;
             });
 
             const timeLabels = [];
@@ -1400,7 +1414,7 @@
                     <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] relative min-h-[1440px] w-full">
                         <div class="bg-slate-50 relative z-10">${timeLabels.join('')}</div>
                         ${dates.map(dateStr => `
-                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="if(!event.target.closest('.event-pill')) showDayDetail('${dateStr}')">
+                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="handleCellClick(event, '${dateStr}')">
                                 ${generateTimeTripsHTML(dateStr)}
                             </div>
                         `).join('')}
@@ -1414,7 +1428,9 @@
         function generateTimeTripsHTML(dateStr) {
             const timedTrips = trips.filter(t => t.startTime && t.startDate <= dateStr && (t.endDate || t.startDate) >= dateStr);
             return timedTrips.map(t => {
-                const [h, m] = t.startTime.split(':').map(Number);
+                const timeParts = (t.startTime || '00:00').split(':');
+                const h = Number(timeParts[0]) || 0;
+                const m = Number(timeParts[1]) || 0;
                 const top = h * 60 + m;
                 const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all event-pill';
                 return `
@@ -1456,12 +1472,6 @@
             openTripModal(null, selectedDate); 
         }
 
-        function handleEditClickFromList(e, tripId) {
-            if (e) e.stopPropagation();
-            const trip = trips.find(t => t.id == tripId);
-            if (trip) openTripModal(trip);
-        }
-
         function showDayDetail(dateStr) {
             selectedDate = dateStr;
             const d = new Date(dateStr), holiday = getHoliday(dateStr), lunarTxt = getShortLunar(dateStr);
@@ -1488,7 +1498,7 @@
             document.getElementById('detail-overlay').classList.remove('hidden');
         }
 
-        // ==================== 補齊遺失的核心操作函數 ====================
+        // ==================== 視窗操作函數 ====================
         function closeDayDetail() {
             document.getElementById('day-detail-panel').classList.add('translate-x-full');
             document.getElementById('detail-overlay').classList.add('hidden');
@@ -1582,7 +1592,6 @@
             });
         }
 
-        // ==================== 導航操作 ====================
         function prevPeriod() {
             if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() - 1);
             else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
