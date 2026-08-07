@@ -70,8 +70,8 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-center gap-x-1.5 md:gap-x-3 flex-1 min-w-0 relative z-50">
-            <div class="view-group flex flex-shrink-0">
+        <div class="flex items-center justify-center gap-x-1.5 md:gap-x-3 flex-1 min-w-0 relative z-[60]">
+            <div class="view-group flex flex-shrink-0 relative z-[60]">
                 <button type="button" onclick="switchView('week')" id="btn-week" class="view-btn px-2.5 md:px-4 py-0.5 md:py-1 text-[11px] md:text-sm cursor-pointer">週</button>
                 <button type="button" onclick="switchView('month')" id="btn-month" class="view-btn active px-2.5 md:px-4 py-0.5 md:py-1 text-[11px] md:text-sm cursor-pointer">月</button>
                 <button type="button" onclick="switchView('year')" id="btn-year" class="view-btn px-2.5 md:px-4 py-0.5 md:py-1 text-[11px] md:text-sm cursor-pointer">年</button>
@@ -197,9 +197,9 @@
                 <h3 id="popover-title" class="font-bold text-[#2C2C54] text-lg leading-tight truncate"></h3>
             </div>
             <div class="flex gap-1 flex-shrink-0">
-                <button onclick="editPopoverTrip()" id="popover-edit-btn" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 transition flex items-center justify-center cursor-pointer" title="編輯行程"><i class="fa-solid fa-pen text-sm"></i></button>
-                <button onclick="deletePopoverTrip()" id="popover-del-btn" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 transition flex items-center justify-center cursor-pointer" title="刪除行程"><i class="fa-solid fa-trash text-sm"></i></button>
-                <button onclick="closeEventPopover()" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 transition flex items-center justify-center cursor-pointer" title="關閉"><i class="fa-solid fa-times text-sm"></i></button>
+                <button type="button" onclick="editPopoverTrip()" id="popover-edit-btn" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 transition flex items-center justify-center cursor-pointer" title="編輯行程"><i class="fa-solid fa-pen text-sm"></i></button>
+                <button type="button" onclick="deletePopoverTrip()" id="popover-del-btn" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 transition flex items-center justify-center cursor-pointer" title="刪除行程"><i class="fa-solid fa-trash text-sm"></i></button>
+                <button type="button" onclick="closeEventPopover()" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 transition flex items-center justify-center cursor-pointer" title="關閉"><i class="fa-solid fa-times text-sm"></i></button>
             </div>
         </div>
         <div class="pl-6 text-[13px] text-slate-600 flex flex-col gap-2 font-medium">
@@ -209,12 +209,12 @@
         </div>
     </div>
 
-    <!-- Trip Modal (修正 ID 與防呆設計) -->
+    <!-- Trip Modal -->
     <div id="trip-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[70] flex items-end md:items-center justify-center p-0 md:p-4 transition-opacity">
         <div class="bg-white w-full max-w-[100vw] overflow-x-hidden md:w-[520px] md:rounded-3xl shadow-2xl border md:border-0 rounded-t-3xl max-h-[92vh] overflow-y-auto flex flex-col">
             <div class="px-4 md:px-5 pt-5 pb-4 flex justify-between items-center border-b md:border-0 sticky top-0 bg-white z-10 shrink-0">
                 <h3 id="modal-title" class="text-xl md:text-2xl font-semibold text-[#2C2C54]">新增行程</h3>
-                <button onclick="closeTripModal()" class="text-2xl text-slate-400 hover:text-slate-600 transition-colors cursor-pointer">×</button>
+                <button type="button" onclick="closeTripModal()" class="text-2xl text-slate-400 hover:text-slate-600 transition-colors cursor-pointer">×</button>
             </div>
             <form id="trip-form" class="p-4 md:p-5 space-y-4">
                 <div class="min-w-0">
@@ -300,7 +300,7 @@
         <div class="bg-white w-full md:w-[400px] md:rounded-3xl shadow-2xl border md:border-0 rounded-t-3xl max-h-[90vh] flex flex-col">
             <div class="px-5 pt-5 pb-4 flex justify-between items-center border-b shrink-0">
                 <h3 class="text-xl font-bold text-[#2C2C54]">編輯待買清單</h3>
-                <button onclick="closeShoppingModal()" class="text-2xl text-slate-400 hover:text-slate-600 transition-colors cursor-pointer">×</button>
+                <button type="button" onclick="closeShoppingModal()" class="text-2xl text-slate-400 hover:text-slate-600 transition-colors cursor-pointer">×</button>
             </div>
             <div class="p-5 flex-1 overflow-y-auto no-scrollbar">
                 <div id="shopping-edit-list" class="space-y-3"></div>
@@ -330,7 +330,6 @@
         let isShoppingExpanded = false;
         let shoppingItems = [];
         let trips = []; 
-        let allRawTrips = []; 
 
         let currentPopoverTrip = null;
 
@@ -563,7 +562,7 @@
             if (!currentCalendarId) return hideLoading();
             const { data } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
             
-            allRawTrips = data || [];
+            const allRawTrips = data || [];
             
             const shoppingTrip = allRawTrips.find(t => t.title === '___SYSTEM_SHOPPING_LIST___');
             if (shoppingTrip) {
@@ -727,11 +726,13 @@
 
         async function saveShoppingListToDB() {
             if (!currentCalendarId) return;
-            const shoppingTrip = allRawTrips.find(t => t.title === '___SYSTEM_SHOPPING_LIST___');
             const listString = JSON.stringify(shoppingItems);
             
-            if (shoppingTrip) {
-                await supabaseClient.from('trips').update({ description: listString }).eq('id', shoppingTrip.id);
+            // Re-fetch trips to find shopping trip id safely
+            const { data } = await supabaseClient.from('trips').select('id').eq('calendar_id', currentCalendarId).eq('title', '___SYSTEM_SHOPPING_LIST___').single();
+            
+            if (data) {
+                await supabaseClient.from('trips').update({ description: listString }).eq('id', data.id);
             } else {
                 const dbData = {
                     calendar_id: currentCalendarId,
@@ -767,15 +768,15 @@
 
         // ==================== Popover Event Card Logic ====================
         
-        // 【修正】使用 ID 尋找行程，徹底消滅 JSON.stringify 在 HTML onclick 中造成當機的 Bug
+        // 【核心修正】透過獨立 ID 尋找並觸發行程，徹底避免 JSON 字串導致 HTML onClick 解析當機
         function handlePopoverClick(e, tripId) {
-            e.stopPropagation();
+            if (e) e.stopPropagation();
             const trip = trips.find(t => t.id == tripId);
             if (trip) showEventPopover(e, trip);
         }
         
         function handleEditClick(e, tripId) {
-            e.stopPropagation();
+            if (e) e.stopPropagation();
             const trip = trips.find(t => t.id == tripId);
             if (trip) openTripModal(trip);
         }
@@ -1454,20 +1455,42 @@
             container.appendChild(wrapper);
         }
 
-        // ==================== 導航操作 ====================
-        function prevPeriod() {
-            if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() - 1);
-            else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
-            else currentDate.setFullYear(currentDate.getFullYear() - 1);
-            renderCurrentView();
+        function openTripModalFromDetail() { 
+            openTripModal(null, selectedDate); 
         }
-        function nextPeriod() {
-            if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() + 1);
-            else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7);
-            else currentDate.setFullYear(currentDate.getFullYear() + 1);
-            renderCurrentView();
+
+        function handleEditClickFromList(e, tripId) {
+            if (e) e.stopPropagation();
+            const trip = trips.find(t => t.id == tripId);
+            if (trip) openTripModal(trip);
         }
-        function goToday() { currentDate = new Date(); renderCurrentView(); }
+
+        // ==================== 右側面板 ====================
+        function showDayDetail(dateStr) {
+            selectedDate = dateStr;
+            const d = new Date(dateStr), holiday = getHoliday(dateStr), lunarTxt = getShortLunar(dateStr);
+            let badgeHtml = holiday ? `<span class="bg-[#F0958B] text-white text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${holiday}</span>` : `<span class="bg-[#ffffff] text-black border border-slate-300 text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${lunarTxt}</span>`;
+            
+            document.getElementById('detail-date-title').innerHTML = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${WEEKDAYS[d.getDay()]}) ${badgeHtml}`;
+            
+            const list = document.getElementById('detail-events-list');
+            const dayTrips = trips.filter(t => t.startDate <= dateStr && (!t.endDate || t.endDate >= dateStr)).sort((a,b) => (a.startTime||'').localeCompare(b.startTime||''));
+            
+            if (dayTrips.length === 0) {
+                list.innerHTML = '<div class="text-center text-slate-400 mt-10 font-bold">目前無行程</div>';
+            } else {
+                list.innerHTML = dayTrips.map(t => `
+                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] hover:shadow-md transition-all hover:-translate-y-[1px]" onclick="handleEditClickFromList(event, '${t.id}')">
+                        <div class="w-2 h-full absolute left-0 top-0 rounded-l-2xl" style="background:${t.color||'#4F97E9'}"></div>
+                        <div class="font-bold text-[#2C2C54] text-[16px] pl-3">${t.title}</div>
+                        ${t.startTime ? `<div class="text-[13px] text-slate-500 font-medium pl-3 mt-1.5 flex items-center gap-1.5"><i class="fa-regular fa-clock"></i>${t.startTime}${t.endTime ? ' - '+t.endTime : ''}</div>` : ''}
+                    </div>
+                `).join('');
+            }
+            
+            document.getElementById('day-detail-panel').classList.remove('translate-x-full');
+            document.getElementById('detail-overlay').classList.remove('hidden');
+        }
 
         window.onload = async () => { 
             try {
