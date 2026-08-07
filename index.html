@@ -47,7 +47,6 @@
             100% { opacity: 1; transform: scale(1) translateY(0); }
         }
 
-        /* 跨天行程連動 Hover 特效類別 */
         .trip-hover-active {
             box-shadow: 0 3px 8px rgba(0,0,0,0.3) !important;
             filter: brightness(0.9) !important;
@@ -181,7 +180,7 @@
     <div id="day-detail-panel" class="fixed inset-y-0 right-0 w-full md:w-[380px] bg-white shadow-2xl border-l transform translate-x-full transition-transform duration-300 z-[60] flex flex-col">
         <div class="p-5 border-b flex justify-between items-center bg-white z-10 mt-safe md:mt-0">
             <div class="font-bold text-[19px] text-[#2C2C54] flex items-center gap-3" id="detail-date-title"></div>
-            <button type="button" onclick="closeDayDetail()" class="text-slate-400 hover:text-slate-600 text-xl px-2 transition-colors cursor-pointer"><i class="fa-solid fa-times"></i></button>
+            <button onclick="closeDayDetail()" class="text-slate-400 hover:text-slate-600 text-xl px-2 transition-colors cursor-pointer"><i class="fa-solid fa-times"></i></button>
         </div>
         <div class="flex-1 overflow-y-auto p-5 space-y-4 bg-[#FFFCF2]" id="detail-events-list"></div>
         <div class="p-5 bg-white border-t z-10">
@@ -1056,52 +1055,47 @@
             fetchTrips();
         }
 
-        // ==================== Render Core & Holidays ====================
-        let currentDate = new Date();
-        let currentView = 'month'; 
-        let selectedDate = null;
-        
-        const NEW_COLORS = [
-            { color: '#FF4848', label: '!' },
-            { color: '#F7789A', label: 'N' }, 
-            { color: '#6B8EF8', label: 'T' },
-            { color: '#B88BF7', label: 'L' },
-            { color: '#F8BD5E', label: '家' }
-        ];
-        
-        let selectedColor = '#FF4848'; 
-        
-        const WEEKDAYS = ['週日','週一','週二','週三','週四','週五','週六'];
-        const EN_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        
-        let TAIWAN_HOLIDAYS = { 
-            "2026-01-01":"元旦","2026-02-17":"除夕","2026-02-18":"春節",
-            "2026-04-03":"兒童節","2026-04-04":"清明節","2026-06-19":"端午節",
-            "2026-09-25":"中秋節","2026-10-10":"國慶日" 
-        };
-
-        async function fetchTaiwanHolidaysDynamic() {
+        // ==================== 節日系統 ====================
+        // 使用程式動態計算台灣國立與農曆節日，不需要依賴外部 API，永遠不會過期。
+        function getTaiwanHoliday(dateStr) {
             try {
-                const res = await fetch('https://data.ntpc.gov.tw/api/datasets/308DCD75-6434-45BC-A950-5847B36BF967/json?page=0&size=2000');
-                if(!res.ok) return;
-                const data = await res.json();
+                const d = new Date(dateStr);
+                const solar = Solar.fromDate(d);
+                const lunar = Lunar.fromDate(d);
                 
-                let hasNewData = false;
-                data.forEach(day => {
-                    if (day.isHoliday === '是' && day.name && day.name.trim() !== '') {
-                        const dateStr = day.date.replace(/\//g, '-');
-                        TAIWAN_HOLIDAYS[dateStr] = day.name.trim();
-                        hasNewData = true;
-                    }
-                });
-                
-                if(hasNewData) renderCurrentView();
+                const sMonth = solar.getMonth();
+                const sDay = solar.getDay();
+                const lMonth = lunar.getMonth();
+                const lDay = lunar.getDay();
+                const jieQi = lunar.getJieQi(); 
+
+                if (sMonth === 1 && sDay === 1) return "元旦";
+                if (sMonth === 2 && sDay === 28) return "和平紀念日";
+                if (sMonth === 4 && sDay === 4) return "兒童節"; 
+                if (jieQi === "清明") return "清明節";
+                if (sMonth === 5 && sDay === 1) return "勞動節";
+                if (sMonth === 10 && sDay === 10) return "國慶日";
+
+                const nextDay = new Date(d);
+                nextDay.setDate(d.getDate() + 1);
+                const nextLunar = Lunar.fromDate(nextDay);
+                if (nextLunar.getMonth() === 1 && nextLunar.getDay() === 1) return "除夕";
+
+                if (lMonth === 1 && lDay === 1) return "春節";
+                if (lMonth === 1 && lDay === 2) return "初二";
+                if (lMonth === 1 && lDay === 3) return "初三";
+                if (lMonth === 5 && lDay === 5) return "端午節";
+                if (lMonth === 8 && lDay === 15) return "中秋節";
+
+                return null;
             } catch(e) {
-                console.log("自動抓取政府節慶資料失敗，將繼續使用預設節日。", e);
+                return null;
             }
         }
 
-        function getHoliday(dateStr) { return TAIWAN_HOLIDAYS[dateStr] || null; }
+        function getHoliday(dateStr) { 
+            return getTaiwanHoliday(dateStr); 
+        }
         
         function getShortLunar(dateStr) { 
             try {
@@ -1607,7 +1601,6 @@
             try {
                 switchView('month');
                 await checkUserAndInitialize(); 
-                await fetchTaiwanHolidaysDynamic();
             } catch (err) {
                 console.error("Initialization error:", err);
                 hideLoading();
