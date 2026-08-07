@@ -47,6 +47,7 @@
             100% { opacity: 1; transform: scale(1) translateY(0); }
         }
 
+        /* 跨天行程連動 Hover 特效類別 */
         .trip-hover-active {
             box-shadow: 0 3px 8px rgba(0,0,0,0.3) !important;
             filter: brightness(0.9) !important;
@@ -320,7 +321,9 @@
         const SUPABASE_URL = 'https://qemfwpdkhbbqnxrcmuyi.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlbWZ3cGRraGJicW54cmNtdXlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNjQzNTUsImV4cCI6MjA5Nzk0MDM1NX0.e66XIq1JTjHcQRUAWkKDZKA3pFHOsRX_pLbS-yK74Gg';
         
-        let supabaseClient = null;
+        // 直接使用絕對穩定的初始化，移除會造成 null 的判斷
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
         let currentUser = null;
         let myCalendars = [];
         let currentCalendarId = null;
@@ -376,6 +379,16 @@
             if (menu) menu.classList.toggle('hidden');
         }
 
+        window.addEventListener('click', (e) => {
+            const menu = document.getElementById('profile-menu');
+            if (menu && !menu.classList.contains('hidden')) menu.classList.add('hidden');
+
+            const popover = document.getElementById('event-popover');
+            if (popover && !popover.classList.contains('hidden') && !popover.contains(e.target)) {
+                closeEventPopover();
+            }
+        });
+
         // ==================== 特效與滑動機制 ====================
         function highlightTrip(id) {
             document.querySelectorAll(`[data-trip-id="${id}"]`).forEach(el => {
@@ -407,10 +420,6 @@
         }
 
         async function signInWithGoogle() {
-            if (!supabaseClient) {
-                alert('系統初始化連線失敗，請重新整理網頁。');
-                return;
-            }
             try {
                 const { error } = await supabaseClient.auth.signInWithOAuth({
                     provider: 'google', 
@@ -421,71 +430,60 @@
         }
 
         async function signOut() { 
-            if(supabaseClient) await supabaseClient.auth.signOut(); 
+            await supabaseClient.auth.signOut(); 
             location.reload(); 
+        }
+
+        function showLoginState(user) {
+            document.getElementById('google-login-btn').classList.add('hidden');
+            document.getElementById('header-logged-in').classList.remove('hidden');
+            document.getElementById('header-logged-in').classList.add('flex');
+            
+            document.getElementById('calendar-lists-container').classList.remove('hidden');
+            document.getElementById('calendar-lists-container').classList.add('flex');
+            document.getElementById('upcoming-container').classList.remove('hidden');
+            document.getElementById('upcoming-container').classList.add('flex');
+            document.getElementById('shopping-container').classList.remove('hidden');
+            document.getElementById('shopping-container').classList.add('flex');
+            
+            document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
+            if (user.user_metadata?.avatar_url) {
+                document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
+            }
+        }
+
+        function showLoginButton() {
+            document.getElementById('google-login-btn').classList.remove('hidden');
+            document.getElementById('header-logged-in').classList.add('hidden');
+            hideLoading();
+            renderCurrentView();
         }
 
         async function checkUserAndInitialize() {
             showLoading();
             try {
-                if (!supabaseClient) throw new Error("Supabase is null");
-
                 const { data: { session }, error } = await supabaseClient.auth.getSession();
                 if (error) throw error;
                 
                 const user = session?.user;
                 if (user) {
                     currentUser = user;
-                    const loginBtn = document.getElementById('google-login-btn');
-                    const loggedInView = document.getElementById('header-logged-in');
-                    if(loginBtn) loginBtn.classList.add('hidden');
-                    if(loggedInView) {
-                        loggedInView.classList.remove('hidden');
-                        loggedInView.classList.add('flex');
-                    }
-                    
-                    const calList = document.getElementById('calendar-lists-container');
-                    const upContainer = document.getElementById('upcoming-container');
-                    const shopContainer = document.getElementById('shopping-container');
-                    
-                    if(calList) calList.classList.remove('hidden');
-                    if(calList) calList.classList.add('flex');
-                    if(upContainer) upContainer.classList.remove('hidden');
-                    if(upContainer) upContainer.classList.add('flex');
-                    if(shopContainer) shopContainer.classList.remove('hidden');
-                    if(shopContainer) shopContainer.classList.add('flex');
-                    
-                    const nameEl = document.getElementById('header-name');
-                    if(nameEl) nameEl.textContent = user.user_metadata?.full_name || user.email;
-                    
-                    const avatarEl = document.getElementById('header-avatar');
-                    if (avatarEl && user.user_metadata?.avatar_url) avatarEl.src = user.user_metadata.avatar_url;
-
+                    showLoginState(user);
                     await checkJoinRequest();
                     await loadCalendars();
                 } else {
-                    const loginBtn = document.getElementById('google-login-btn');
-                    const loggedInView = document.getElementById('header-logged-in');
-                    if(loginBtn) loginBtn.classList.remove('hidden');
-                    if(loggedInView) loggedInView.classList.add('hidden');
-                    hideLoading();
-                    renderCurrentView();
+                    showLoginButton();
                 }
             } catch (err) {
-                console.error("Auth init error:", err);
-                const loginBtn = document.getElementById('google-login-btn');
-                const loggedInView = document.getElementById('header-logged-in');
-                if(loginBtn) loginBtn.classList.remove('hidden');
-                if(loggedInView) loggedInView.classList.add('hidden');
-                hideLoading();
-                renderCurrentView();
+                console.error("Auth check failed:", err);
+                showLoginButton();
             }
         }
 
         // ==================== 行事曆本管理 ====================
         async function checkJoinRequest() {
             const joinId = new URLSearchParams(window.location.search).get('join');
-            if (joinId && currentUser && supabaseClient) {
+            if (joinId && currentUser) {
                 try {
                     const { data: existing } = await supabaseClient.from('calendar_members').select('id').eq('calendar_id', joinId).eq('user_id', currentUser.id).single();
                     if (!existing) {
@@ -506,13 +504,19 @@
         }
 
         async function loadCalendars() {
-            if (!currentUser || !supabaseClient) return;
+            if (!currentUser) return;
             try {
-                const { data } = await supabaseClient.from('calendar_members').select('calendar_id, role, calendars(id, name)').eq('user_id', currentUser.id).order('created_at', { ascending: true });
+                const { data, error } = await supabaseClient.from('calendar_members').select('calendar_id, role, calendars(id, name)').eq('user_id', currentUser.id).order('created_at', { ascending: true });
+                if (error) throw error;
+
                 if (data && data.length > 0) {
-                    myCalendars = data.map(d => ({ ...d.calendars, role: d.role }));
-                    if (!currentCalendarId || !myCalendars.find(c => c.id === currentCalendarId)) currentCalendarId = myCalendars[0].id;
-                } else {
+                    myCalendars = data.map(d => ({ ...(d.calendars || {}), role: d.role })).filter(c => c.id);
+                    if (myCalendars.length > 0) {
+                        if (!currentCalendarId || !myCalendars.find(c => c.id === currentCalendarId)) currentCalendarId = myCalendars[0].id;
+                    }
+                } 
+                
+                if (myCalendars.length === 0) {
                     const { data: newCal } = await supabaseClient.from('calendars').insert({ name: '我的預設行事曆', created_by: currentUser.id }).select().single();
                     if (newCal) {
                         await supabaseClient.from('calendar_members').insert({ calendar_id: newCal.id, user_id: currentUser.id, role: 'owner' });
@@ -523,14 +527,14 @@
                 renderCalendarListUI();
                 await fetchTrips();
             } catch(e) {
-                console.error("Load calendars error", e);
+                console.error("Load calendars error:", e);
                 hideLoading();
             }
         }
 
         async function createNewCalendar() {
             const name = prompt("請輸入新行事曆名稱：");
-            if (!name || !supabaseClient) return;
+            if (!name) return;
             showLoading();
             try {
                 const { data: newCal } = await supabaseClient.from('calendars').insert({ name: name, created_by: currentUser.id }).select().single();
@@ -555,7 +559,7 @@
 
         async function renameCalendar(id, oldName) {
             const newName = prompt("請輸入行事曆新名稱：", oldName);
-            if (newName && newName !== oldName && supabaseClient) {
+            if (newName && newName !== oldName) {
                 showLoading();
                 await supabaseClient.from('calendars').update({ name: newName }).eq('id', id);
                 await loadCalendars();
@@ -564,7 +568,7 @@
 
         async function deleteCalendar(id) {
             if (myCalendars.length <= 1) return alert('必須保留至少一個行事曆！');
-            if (confirm('確定要永久刪除此行事曆及裡面所有行程嗎？') && supabaseClient) {
+            if (confirm('確定要永久刪除此行事曆及裡面所有行程嗎？')) {
                 showLoading();
                 await supabaseClient.from('calendars').delete().eq('id', id);
                 if (currentCalendarId === id) currentCalendarId = myCalendars.find(c => c.id !== id)?.id;
@@ -601,11 +605,12 @@
 
         // ==================== 行程系統 (Trips) ====================
         async function fetchTrips() {
-            if (!currentCalendarId || !supabaseClient) return hideLoading();
+            if (!currentCalendarId) return hideLoading();
             try {
-                const { data } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
-                const allRawTrips = data || [];
+                const { data, error } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
+                if (error) throw error;
                 
+                const allRawTrips = data || [];
                 const shoppingTrip = allRawTrips.find(t => t.title === '___SYSTEM_SHOPPING_LIST___');
                 if (shoppingTrip) {
                     try { shoppingItems = JSON.parse(shoppingTrip.description); } catch(e) { shoppingItems = []; }
@@ -643,6 +648,7 @@
             }
         }
 
+        // ==================== Upcoming ====================
         function toggleUpcoming() {
             isUpcomingExpanded = !isUpcomingExpanded;
             renderUpcoming();
@@ -695,7 +701,7 @@
             }).join('');
         }
 
-        // ==================== 待買清單 (Shopping) ====================
+        // ==================== Shopping List ====================
         function toggleShopping() {
             isShoppingExpanded = !isShoppingExpanded;
             renderShoppingList();
@@ -790,7 +796,7 @@
         }
 
         async function saveShoppingListToDB() {
-            if (!currentCalendarId || !supabaseClient) return;
+            if (!currentCalendarId) return;
             const listString = JSON.stringify(shoppingItems);
             
             try {
@@ -922,111 +928,13 @@
         }
 
         async function deletePopoverTrip() {
-            if (!currentPopoverTrip || !supabaseClient) return;
+            if (!currentPopoverTrip) return;
             if (confirm('確定要永久刪除此行程嗎？')) {
                 showLoading();
                 await supabaseClient.from('trips').delete().eq('id', currentPopoverTrip.id);
                 closeEventPopover();
                 fetchTrips();
             }
-        }
-
-        // ==================== 表單與 Modal 邏輯 ====================
-        function handleRepeatCheck(clickedBox) {
-            const boxes = document.querySelectorAll('.repeat-checkbox');
-            boxes.forEach(box => {
-                if (box !== clickedBox) box.checked = false;
-            });
-            toggleRepeatOptions();
-        }
-
-        function toggleAllDay() {
-            const isAllDay = document.getElementById('all-day-checkbox')?.checked;
-            const endDate = document.getElementById('end-date');
-            const startTime = document.getElementById('start-time');
-            const endTime = document.getElementById('end-time');
-            if(!endDate || !startTime || !endTime) return;
-            
-            if (isAllDay) {
-                endDate.value = document.getElementById('start-date').value;
-                endDate.disabled = true;
-                endDate.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-                
-                startTime.value = '';
-                startTime.disabled = true;
-                startTime.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-                
-                endTime.value = '';
-                endTime.disabled = true;
-                endTime.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-            } else {
-                endDate.disabled = false;
-                endDate.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-                
-                startTime.disabled = false;
-                startTime.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-                
-                endTime.disabled = false;
-                endTime.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-            }
-        }
-
-        function toggleRepeatOptions() {
-            const checkedBox = document.querySelector('.repeat-checkbox:checked');
-            const opts = document.getElementById('repeat-options');
-            if(!opts) return;
-            
-            if(!checkedBox) {
-                opts.classList.remove('flex');
-                opts.classList.add('hidden');
-            } else {
-                // 安全修正：移除多餘的 opts.opts
-                opts.classList.remove('hidden');
-                opts.classList.add('flex');
-                toggleRepeatEndInput();
-            }
-        }
-
-        function toggleRepeatEndInput() {
-            const endType = document.getElementById('repeat-end-type')?.value;
-            const container = document.getElementById('repeat-end-value-container');
-            const dateInput = document.getElementById('repeat-until-date');
-            const countInput = document.getElementById('repeat-count');
-            const label = document.getElementById('repeat-end-label');
-            
-            if(!container || !dateInput || !countInput || !label) return;
-
-            if(endType === 'forever') {
-                container.classList.add('hidden');
-                dateInput.classList.add('hidden');
-                countInput.classList.add('hidden');
-            } else {
-                container.classList.remove('hidden');
-                if(endType === 'until_date') {
-                    label.textContent = '結束日期';
-                    dateInput.classList.remove('hidden');
-                    countInput.classList.add('hidden');
-                } else {
-                    label.textContent = '次數';
-                    dateInput.classList.add('hidden');
-                    countInput.classList.remove('hidden');
-                }
-            }
-        }
-
-        function formatDateLocal(dateObj) {
-            const y = dateObj.getFullYear();
-            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const d = String(dateObj.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
-        }
-
-        async function deleteTrip() {
-            if (!editingTripId || !confirm('確定要永久刪除此行程嗎？') || !supabaseClient) return;
-            showLoading();
-            await supabaseClient.from('trips').delete().eq('id', editingTripId);
-            closeTripModal();
-            fetchTrips();
         }
 
         // ==================== 節日系統 ====================
@@ -1435,7 +1343,7 @@
             container.appendChild(wrapper);
         }
 
-        // ==================== 右側詳細面板 ====================
+        // ==================== 彈出視窗與 Modal 操作 ====================
         function openTripModalFromDetail() { 
             openTripModal(null, selectedDate); 
         }
@@ -1481,7 +1389,6 @@
             if(overlay) overlay.classList.add('hidden');
         }
 
-        // ==================== Modal 與表單邏輯 ====================
         function openTripModal(trip = null, prefillDate = null) {
             const modal = document.getElementById('trip-modal');
             const form = document.getElementById('trip-form');
@@ -1597,27 +1504,8 @@
             });
         }
 
-        // ==================== 生命週期與事件綁定 ====================
-        function prevPeriod() {
-            if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() - 1);
-            else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
-            else currentDate.setFullYear(currentDate.getFullYear() - 1);
-            renderCurrentView();
-        }
-        
-        function nextPeriod() {
-            if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() + 1);
-            else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7);
-            else currentDate.setFullYear(currentDate.getFullYear() + 1);
-            renderCurrentView();
-        }
-        
-        function goToday() { 
-            currentDate = new Date(); 
-            renderCurrentView(); 
-        }
-
-        // 強制在 DOM 完全載入後才綁定表單事件，確保不會發生 null error
+        // ==================== 生命週期初始化 ====================
+        // 使用 DOMContentLoaded 確保網頁畫完後才去抓取元素綁定表單
         document.addEventListener('DOMContentLoaded', async () => {
             const form = document.getElementById('trip-form');
             if (form) {
