@@ -47,7 +47,6 @@
             100% { opacity: 1; transform: scale(1) translateY(0); }
         }
 
-        /* 跨天行程連動 Hover 特效類別 */
         .trip-hover-active {
             box-shadow: 0 3px 8px rgba(0,0,0,0.3) !important;
             filter: brightness(0.9) !important;
@@ -61,7 +60,7 @@
     <div class="h-14 md:h-16 border-b bg-white px-2 md:px-6 flex items-center justify-between flex-shrink-0 z-40 relative shadow-sm w-full gap-2">
         <div class="flex items-center gap-x-1.5 md:gap-x-2 flex-shrink-0 z-20 relative">
             <button onclick="toggleSidebar()" class="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center text-[#2C2C54] border-2 border-[#2C2C54] rounded-full hover:bg-slate-50 transition cursor-pointer">
-                <i class="fa-solid fa-bars text-[13px] md:text-lg"></i>
+                <i class="fa-solid fa-bars text-[13px] md:text-lg pointer-events-none"></i>
             </button>
             <div class="hidden sm:flex items-center gap-x-2">
                 <div class="w-9 h-9 rounded-xl flex items-center justify-center bg-[#2C2C54]">
@@ -71,22 +70,24 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-center gap-x-1.5 md:gap-x-3 flex-1 min-w-0 relative z-[60]">
-            <div class="view-group flex flex-shrink-0 relative z-[60]">
+        <div class="flex items-center justify-center gap-x-1.5 md:gap-x-3 flex-1 min-w-0 relative z-50">
+            <div class="view-group flex flex-shrink-0">
                 <button type="button" onclick="switchView('week')" id="btn-week" class="view-btn px-2.5 md:px-4 py-0.5 md:py-1 text-[11px] md:text-sm cursor-pointer">週</button>
                 <button type="button" onclick="switchView('month')" id="btn-month" class="view-btn active px-2.5 md:px-4 py-0.5 md:py-1 text-[11px] md:text-sm cursor-pointer">月</button>
                 <button type="button" onclick="switchView('year')" id="btn-year" class="view-btn px-2.5 md:px-4 py-0.5 md:py-1 text-[11px] md:text-sm cursor-pointer">年</button>
             </div>
-            <div class="flex items-center bg-[#4F97E9] rounded-[24px] p-[2px] md:p-1 shadow-sm flex-shrink-0 relative z-[60]">
-                <button type="button" onclick="prevPeriod()" class="w-6 h-6 md:w-7 md:h-7 flex items-center justify-center flex-shrink-0 rounded-full hover:bg-white/20 transition text-white cursor-pointer relative z-[60]">
+            
+            <div class="flex items-center bg-[#4F97E9] rounded-[24px] p-1 shadow-sm flex-shrink-0">
+                <button type="button" onclick="prevPeriod()" class="w-7 h-7 md:w-8 md:h-8 flex items-center justify-center flex-shrink-0 rounded-full hover:bg-white/20 active:bg-white/30 transition text-white cursor-pointer">
                     <i class="fa-solid fa-chevron-left text-[10px] md:text-sm pointer-events-none"></i>
                 </button>
-                <div id="period-title" class="px-1.5 md:px-3 font-bold text-[13px] md:text-[15px] text-white min-w-[65px] md:min-w-[110px] text-center cursor-pointer tracking-tight md:tracking-wide truncate select-none relative z-[60]" onclick="goToday()"></div>
-                <button type="button" onclick="nextPeriod()" class="w-6 h-6 md:w-7 md:h-7 flex items-center justify-center flex-shrink-0 rounded-full hover:bg-white/20 transition text-white cursor-pointer relative z-[60]">
+                <div id="period-title" class="px-2 md:px-3 font-bold text-[13px] md:text-[15px] text-white min-w-[70px] md:min-w-[110px] text-center cursor-pointer tracking-tight md:tracking-wide truncate select-none" onclick="goToday()"></div>
+                <button type="button" onclick="nextPeriod()" class="w-7 h-7 md:w-8 md:h-8 flex items-center justify-center flex-shrink-0 rounded-full hover:bg-white/20 active:bg-white/30 transition text-white cursor-pointer">
                     <i class="fa-solid fa-chevron-right text-[10px] md:text-sm pointer-events-none"></i>
                 </button>
             </div>
-            <button type="button" onclick="goToday()" class="hidden md:block px-3 py-1 text-sm border border-[#E8E3FF] rounded-full text-[#2C2C54] hover:bg-slate-50 transition font-medium flex-shrink-0 cursor-pointer relative z-[60]">今天</button>
+            
+            <button type="button" onclick="goToday()" class="hidden md:block px-3 py-1 text-sm border border-[#E8E3FF] rounded-full text-[#2C2C54] hover:bg-slate-50 active:bg-slate-100 transition font-medium flex-shrink-0 cursor-pointer">今天</button>
         </div>
 
         <div class="flex items-center flex-shrink-0 gap-x-1 md:gap-x-2 relative z-20">
@@ -129,7 +130,7 @@
                     </div>
                     <div id="my-calendars-list" class="space-y-1.5 mb-6"></div>
                     
-                    <button id="add-trip-btn" onclick="openTripModal()" class="w-full py-3 text-white rounded-xl text-[15px] font-bold shadow-sm hover:opacity-90 transition cursor-pointer" style="background:#4F97E9;">
+                    <button type="button" onclick="openTripModal()" class="w-full py-3 text-white rounded-xl text-[15px] font-bold shadow-sm hover:opacity-90 transition cursor-pointer" style="background:#4F97E9;">
                         <i class="fa-solid fa-plus mr-1"></i> 新增行程
                     </button>
                 </div>
@@ -183,7 +184,7 @@
         </div>
         <div class="flex-1 overflow-y-auto p-5 space-y-4 bg-[#FFFCF2]" id="detail-events-list"></div>
         <div class="p-5 bg-white border-t z-10">
-            <button onclick="openTripModalFromDetail()" class="w-full py-3.5 text-white rounded-[14px] font-bold text-[15px] shadow-sm hover:opacity-90 transition cursor-pointer" style="background:#4F97E9;">在此日期新增行程</button>
+            <button type="button" onclick="openTripModalFromDetail()" class="w-full py-3.5 text-white rounded-[14px] font-bold text-[15px] shadow-sm hover:opacity-90 transition cursor-pointer" style="background:#4F97E9;">在此日期新增行程</button>
         </div>
     </div>
     <div id="detail-overlay" onclick="closeDayDetail()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[55] hidden transition-opacity duration-300 cursor-pointer"></div>
@@ -208,7 +209,7 @@
         </div>
     </div>
 
-    <!-- Trip Modal (含獨立 ID 修復觸發 Bug) -->
+    <!-- Trip Modal (修正 ID 與防呆設計) -->
     <div id="trip-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[70] flex items-end md:items-center justify-center p-0 md:p-4 transition-opacity">
         <div class="bg-white w-full max-w-[100vw] overflow-x-hidden md:w-[520px] md:rounded-3xl shadow-2xl border md:border-0 rounded-t-3xl max-h-[92vh] overflow-y-auto flex flex-col">
             <div class="px-4 md:px-5 pt-5 pb-4 flex justify-between items-center border-b md:border-0 sticky top-0 bg-white z-10 shrink-0">
@@ -221,12 +222,12 @@
                     <input type="text" id="trip-title" required class="w-full min-w-0 px-3 md:px-4 py-2 md:py-3 text-[13px] md:text-sm border border-[#E8E3FF] rounded-xl focus:border-[#4F97E9] outline-none transition bg-white" placeholder="例如：產品開發會議">
                 </div>
                 
-                <div id="repeat-checkbox-container" class="flex flex-wrap items-center gap-x-2 gap-y-2 py-1 text-[12px] md:text-sm text-[#2C2C54] font-semibold min-w-0">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-2 py-1 text-[12px] md:text-sm text-[#2C2C54] font-semibold min-w-0">
                     <label class="flex items-center gap-1 cursor-pointer shrink-0">
                         <input type="checkbox" id="all-day-checkbox" class="accent-[#4F97E9] w-4 h-4 rounded cursor-pointer" onchange="toggleAllDay()"> <span class="whitespace-nowrap">全天</span>
                     </label>
                     <div class="w-[1px] h-4 bg-slate-300 mx-1 shrink-0"></div>
-                    <div class="flex flex-wrap items-center gap-1.5 md:gap-3 shrink-0">
+                    <div id="repeat-checkbox-group" class="flex flex-wrap items-center gap-1.5 md:gap-3 shrink-0">
                         <span class="text-slate-500 whitespace-nowrap">重複</span>
                         <label class="flex items-center gap-0.5 cursor-pointer"><input type="checkbox" class="repeat-checkbox accent-[#4F97E9] w-3.5 md:w-4 h-3.5 md:h-4 rounded cursor-pointer" value="daily" onchange="handleRepeatCheck(this)"> <span class="whitespace-nowrap">天</span></label>
                         <label class="flex items-center gap-0.5 cursor-pointer"><input type="checkbox" class="repeat-checkbox accent-[#4F97E9] w-3.5 md:w-4 h-3.5 md:h-4 rounded cursor-pointer" value="weekly" onchange="handleRepeatCheck(this)"> <span class="whitespace-nowrap">週</span></label>
@@ -380,15 +381,22 @@
         // ==================== Swipe Gesture ====================
         let touchstartX = 0; let touchendX = 0; let touchstartY = 0; let touchendY = 0;
         function handleSwipe() {
-            if (currentView !== 'month') return;
-            const diffX = touchstartX - touchendX; const diffY = touchstartY - touchendY;
+            const diffX = touchstartX - touchendX;
+            const diffY = touchstartY - touchendY;
             if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 40) {
-                if (diffX > 0) nextPeriod(); else prevPeriod();           
+                if (diffX > 0) nextPeriod(); else prevPeriod();
             }
         }
         const calContainer = document.getElementById('calendar-content');
-        calContainer.addEventListener('touchstart', e => { touchstartX = e.changedTouches[0].screenX; touchstartY = e.changedTouches[0].screenY; }, {passive: true});
-        calContainer.addEventListener('touchend', e => { touchendX = e.changedTouches[0].screenX; touchendY = e.changedTouches[0].screenY; handleSwipe(); }, {passive: true});
+        calContainer.addEventListener('touchstart', e => { 
+            touchstartX = e.changedTouches[0].screenX; 
+            touchstartY = e.changedTouches[0].screenY; 
+        }, {passive: true});
+        calContainer.addEventListener('touchend', e => { 
+            touchendX = e.changedTouches[0].screenX; 
+            touchendY = e.changedTouches[0].screenY; 
+            handleSwipe(); 
+        }, {passive: true});
 
         // ==================== Auth & Sync ====================
         async function refreshData() {
@@ -462,7 +470,7 @@
             if (!currentCalendarId) return alert('請先選擇一個行事曆！');
             const link = `${window.location.origin}${window.location.pathname}?join=${currentCalendarId}`;
             try { await navigator.clipboard.writeText(link); alert('🎉 共用連結已複製！傳送給朋友即可邀請他們加入。');
-            } catch (err) { prompt('請手手複製以下連結分享：', link); }
+            } catch (err) { prompt('請手動複製以下連結分享：', link); }
         }
 
         async function loadCalendars() {
@@ -619,7 +627,7 @@
                     dateDisplay += ` ~ ${endParts[1]}/${endParts[2]}`;
                 }
                 return `
-                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg" onclick="openTripModal(${JSON.stringify(t).replace(/"/g,'&quot;')})">
+                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg" onclick="handleEditClick(event, '${t.id}')">
                     <div class="w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5" style="background:${t.color||'#EF8275'}"></div>
                     <div class="flex-col min-w-0 leading-tight flex">
                         <span class="font-bold truncate text-[#2C2C54] text-[13px]">${t.title}</span>
@@ -758,6 +766,20 @@
         }
 
         // ==================== Popover Event Card Logic ====================
+        
+        // 【修正】使用 ID 尋找行程，徹底消滅 JSON.stringify 在 HTML onclick 中造成當機的 Bug
+        function handlePopoverClick(e, tripId) {
+            e.stopPropagation();
+            const trip = trips.find(t => t.id == tripId);
+            if (trip) showEventPopover(e, trip);
+        }
+        
+        function handleEditClick(e, tripId) {
+            e.stopPropagation();
+            const trip = trips.find(t => t.id == tripId);
+            if (trip) openTripModal(trip);
+        }
+
         function formatPopoverDate(trip) {
             const startD = new Date(trip.startDate);
             let sStr = `${startD.getFullYear()}年${startD.getMonth()+1}月${startD.getDate()}日`;
@@ -1232,14 +1254,16 @@
                             else if (isEnd) { w = 'calc(100% - 4px)'; ml = '0px'; } 
                             else { w = 'calc(100% + 1px)'; ml = '0px'; }
 
+                            const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:-translate-y-px transition-all';
+
                             p.style.cssText = `background-color: ${evt.color || '#4F97E9'}; color: #fff; height: 20px; line-height: 20px; font-size: 11px; ${borderRadius} width: ${w}; margin-left: ${ml}; padding-left: 6px; padding-right: 6px; position: relative; cursor: pointer; margin-bottom: 2px; box-sizing: border-box; transition: all 0.2s ease;`;
                             if (!isEnd && !isStart && !isWeekend) p.style.zIndex = '11';
+                            p.className = hoverEffect;
                             
-                            p.className = 'event-pill hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:-translate-y-px transition-all';
                             p.dataset.tripId = evt.id;
                             p.onmouseenter = () => highlightTrip(evt.id);
                             p.onmouseleave = () => unhighlightTrip(evt.id);
-                            p.onclick = e => { showEventPopover(e, evt); };
+                            p.onclick = e => { handlePopoverClick(e, evt.id); };
                             
                             if (isStart) {
                                 p.innerHTML = `<span class="truncate w-full block font-bold text-left drop-shadow-sm pointer-events-none">${evt.title}</span>`;
@@ -1259,7 +1283,7 @@
                     }
 
                     cell.onclick = (e) => { 
-                        if (!e.target.closest('.event-pill')) showDayDetail(dayData.dateStr); 
+                        if (!e.target.closest('div[style*="background-color"]')) showDayDetail(dayData.dateStr); 
                     };
                     grid.appendChild(cell);
                 });
@@ -1347,14 +1371,14 @@
                         const margin = isEnd ? '0 1px' : '0 0 0 1px';
                         const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all event-pill';
 
-                        dayPills += `<div data-trip-id="${evt.id}" onmouseenter="highlightTrip('${evt.id}')" onmouseleave="unhighlightTrip('${evt.id}')" onclick="showEventPopover(event, ${JSON.stringify(evt).replace(/"/g,'&quot;')})" class="text-[9px] md:text-[11px] px-1.5 font-bold cursor-pointer truncate mb-[2px] transition-all duration-200 ${hoverEffect}" style="background:${evt.color||'#EF8275'}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? evt.title : '<span class="opacity-0 pointer-events-none">'+evt.title+'</span>'}</div>`;
+                        dayPills += `<div data-trip-id="${evt.id}" onmouseenter="highlightTrip('${evt.id}')" onmouseleave="unhighlightTrip('${evt.id}')" onclick="handlePopoverClick(event, '${evt.id}')" class="text-[9px] md:text-[11px] px-1.5 font-bold cursor-pointer truncate mb-[2px] transition-all duration-200 ${hoverEffect}" style="background:${evt.color||'#EF8275'}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? evt.title : '<span class="opacity-0 pointer-events-none">'+evt.title+'</span>'}</div>`;
                     } else {
                         dayPills += `<div style="height:18px; margin-bottom:2px; pointer-events:none;"></div>`;
                     }
                 }
                 if(getHoliday(dateStr)) dayPills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-[2px] truncate mx-1">${getHoliday(dateStr)}</div>` + dayPills;
 
-                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="if(!event.target.closest('.event-pill')) showDayDetail('${dateStr}')">${dayPills}</div>`;
+                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="if(!event.target.closest('div[style*=\\'background\\']')) showDayDetail('${dateStr}')">${dayPills}</div>`;
             });
 
             const timeLabels = [];
@@ -1379,7 +1403,7 @@
                     <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] relative min-h-[1440px] w-full">
                         <div class="bg-slate-50 relative z-10">${timeLabels.join('')}</div>
                         ${dates.map(dateStr => `
-                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="if(!event.target.closest('.event-pill')) showDayDetail('${dateStr}')">
+                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="if(!event.target.closest('div[style*=\\'background\\']')) showDayDetail('${dateStr}')">
                                 ${generateTimeTripsHTML(dateStr)}
                             </div>
                         `).join('')}
@@ -1397,7 +1421,7 @@
                 const top = h * 60 + m;
                 const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all event-pill';
                 return `
-                    <div data-trip-id="${t.id}" onmouseenter="highlightTrip('${t.id}')" onmouseleave="unhighlightTrip('${t.id}')" onclick="showEventPopover(event, ${JSON.stringify(t).replace(/"/g,'&quot;')})" 
+                    <div data-trip-id="${t.id}" onmouseenter="highlightTrip('${t.id}')" onmouseleave="unhighlightTrip('${t.id}')" onclick="handlePopoverClick(event, '${t.id}')" 
                          class="absolute left-0.5 right-0.5 md:left-1 md:right-1 rounded p-0.5 md:p-1.5 text-white text-[8px] md:text-[11px] font-bold leading-tight cursor-pointer overflow-hidden transition-all duration-200 ${hoverEffect}" 
                          style="top: ${top}px; height: 50px; background: ${t.color||'#4F97E9'}; z-index: 15;">
                         ${t.title}<br><span class="opacity-80">${t.startTime}</span>
