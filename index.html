@@ -47,7 +47,6 @@
             100% { opacity: 1; transform: scale(1) translateY(0); }
         }
 
-        /* 跨天行程連動 Hover 特效類別 */
         .trip-hover-active {
             box-shadow: 0 3px 8px rgba(0,0,0,0.3) !important;
             filter: brightness(0.9) !important;
@@ -116,7 +115,7 @@
         <div id="sidebar" class="absolute md:relative inset-y-0 left-0 w-64 bg-white md:shadow-none shadow-2xl z-30 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-300 border-r border-slate-200 flex-shrink-0">
             <div class="flex justify-between items-center p-4 border-b md:hidden">
                 <h2 class="font-bold text-[#2C2C54]">選單</h2>
-                <button onclick="toggleSidebar()" class="text-slate-400 hover:text-slate-600 px-2 py-1 cursor-pointer"><i class="fa-solid fa-times text-xl"></i></button>
+                <button type="button" onclick="toggleSidebar()" class="text-slate-400 hover:text-slate-600 px-2 py-1 cursor-pointer"><i class="fa-solid fa-times text-xl"></i></button>
             </div>
             
             <div class="flex-1 overflow-y-auto min-h-0 flex flex-col pt-5 no-scrollbar">
@@ -124,9 +123,9 @@
                     <div class="flex justify-between items-center mb-3">
                         <span class="text-[13px] font-bold text-slate-500">我的行事曆本</span>
                         <div class="flex gap-1">
-                            <button onclick="createNewCalendar()" class="flex items-center gap-1 text-[#4F97E9] hover:bg-blue-50 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-plus"></i> 新增</button>
-                            <button onclick="toggleEditCalendars()" id="edit-cal-btn" class="flex items-center gap-1 text-slate-400 hover:text-slate-600 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-pen"></i> 編輯</button>
-                            <button onclick="generateShareLink()" class="flex items-center gap-1 text-emerald-500 hover:bg-emerald-50 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-link"></i> 共用</button>
+                            <button type="button" onclick="createNewCalendar()" class="flex items-center gap-1 text-[#4F97E9] hover:bg-blue-50 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-plus"></i> 新增</button>
+                            <button type="button" onclick="toggleEditCalendars()" id="edit-cal-btn" class="flex items-center gap-1 text-slate-400 hover:text-slate-600 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-pen"></i> 編輯</button>
+                            <button type="button" onclick="generateShareLink()" class="flex items-center gap-1 text-emerald-500 hover:bg-emerald-50 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-link"></i> 共用</button>
                         </div>
                     </div>
                     <div id="my-calendars-list" class="space-y-1.5 mb-6"></div>
@@ -145,7 +144,7 @@
                                 <span>近期活動</span>
                                 <span id="upcoming-count" class="bg-[#EF8275] text-white px-2 py-0.5 rounded-full text-[10px] ml-2">0</span>
                             </div>
-                            <button id="upcoming-toggle-btn" class="hidden text-slate-400 hover:text-[#4F97E9] px-1 transition cursor-pointer" onclick="toggleUpcoming()">
+                            <button type="button" id="upcoming-toggle-btn" class="hidden text-slate-400 hover:text-[#4F97E9] px-1 transition cursor-pointer" onclick="toggleUpcoming()">
                                 <i class="fa-solid fa-plus text-[12px]"></i>
                             </button>
                         </div>
@@ -156,8 +155,8 @@
                         <div class="text-[14px] font-bold text-slate-500 mb-3 flex items-center justify-between">
                             <span>待買清單</span>
                             <div class="flex items-center gap-2">
-                                <button id="shopping-edit-btn" class="text-slate-400 hover:text-[#4F97E9] transition cursor-pointer" onclick="openShoppingModal()"><i class="fa-solid fa-pen text-[12px]"></i></button>
-                                <button id="shopping-toggle-btn" class="hidden text-slate-400 hover:text-[#4F97E9] transition px-1 cursor-pointer" onclick="toggleShopping()"><i class="fa-solid fa-plus text-[12px]"></i></button>
+                                <button type="button" id="shopping-edit-btn" class="text-slate-400 hover:text-[#4F97E9] transition cursor-pointer" onclick="openShoppingModal()"><i class="fa-solid fa-pen text-[12px]"></i></button>
+                                <button type="button" id="shopping-toggle-btn" class="hidden text-slate-400 hover:text-[#4F97E9] transition px-1 cursor-pointer" onclick="toggleShopping()"><i class="fa-solid fa-plus text-[12px]"></i></button>
                             </div>
                         </div>
                         <div id="shopping-list" class="flex flex-col border-t border-slate-100 pt-1"></div>
@@ -210,7 +209,7 @@
         </div>
     </div>
 
-    <!-- Trip Modal (已修復 Fatal Typo Bug) -->
+    <!-- Trip Modal -->
     <div id="trip-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[70] flex items-end md:items-center justify-center p-0 md:p-4 transition-opacity">
         <div class="bg-white w-full max-w-[100vw] overflow-x-hidden md:w-[520px] md:rounded-3xl shadow-2xl border md:border-0 rounded-t-3xl max-h-[92vh] overflow-y-auto flex flex-col">
             <div class="px-4 md:px-5 pt-5 pb-4 flex justify-between items-center border-b md:border-0 sticky top-0 bg-white z-10 shrink-0">
@@ -317,12 +316,11 @@
     </div>
 
     <script>
-        // ==================== Supabase Client 初始化 ====================
-        // 確保不論如何，只要能連網，Supabase 就一定能成功初始化
+        // ==================== 全局變數 ====================
         const SUPABASE_URL = 'https://qemfwpdkhbbqnxrcmuyi.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlbWZ3cGRraGJicW54cmNtdXlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNjQzNTUsImV4cCI6MjA5Nzk0MDM1NX0.e66XIq1JTjHcQRUAWkKDZKA3pFHOsRX_pLbS-yK74Gg';
-        const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-
+        
+        let supabaseClient = null;
         let currentUser = null;
         let myCalendars = [];
         let currentCalendarId = null;
@@ -332,16 +330,38 @@
         let isShoppingExpanded = false;
         let shoppingItems = [];
         let trips = []; 
-
         let currentPopoverTrip = null;
+        
+        let currentDate = new Date();
+        let currentView = 'month'; 
+        let selectedDate = null;
+        let selectedColor = '#FF4848'; 
 
-        function showLoading() { document.getElementById('loading-overlay').classList.remove('hidden'); }
-        function hideLoading() { document.getElementById('loading-overlay').classList.add('hidden'); }
+        const NEW_COLORS = [
+            { color: '#FF4848', label: '!' },
+            { color: '#F7789A', label: 'N' }, 
+            { color: '#6B8EF8', label: 'T' },
+            { color: '#B88BF7', label: 'L' },
+            { color: '#F8BD5E', label: '家' }
+        ];
 
-        // ==================== UI / Menu Control ====================
+        const WEEKDAYS = ['週日','週一','週二','週三','週四','週五','週六'];
+        const EN_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        // ==================== UI 控制 ====================
+        function showLoading() { 
+            const el = document.getElementById('loading-overlay');
+            if(el) el.classList.remove('hidden'); 
+        }
+        function hideLoading() { 
+            const el = document.getElementById('loading-overlay');
+            if(el) el.classList.add('hidden'); 
+        }
+
         function toggleSidebar() {
             const sb = document.getElementById('sidebar');
             const overlay = document.getElementById('sidebar-overlay');
+            if(!sb || !overlay) return;
             if (window.innerWidth >= 768) {
                 sb.classList.toggle('md:hidden');
             } else {
@@ -356,17 +376,7 @@
             if (menu) menu.classList.toggle('hidden');
         }
 
-        window.addEventListener('click', (e) => {
-            const menu = document.getElementById('profile-menu');
-            if (menu && !menu.classList.contains('hidden')) menu.classList.add('hidden');
-
-            const popover = document.getElementById('event-popover');
-            if (popover && !popover.classList.contains('hidden') && !popover.contains(e.target)) {
-                closeEventPopover();
-            }
-        });
-
-        // ==================== 連動 Highlight 特效機制 ====================
+        // ==================== 特效與滑動機制 ====================
         function highlightTrip(id) {
             document.querySelectorAll(`[data-trip-id="${id}"]`).forEach(el => {
                 el.classList.add('trip-hover-active');
@@ -379,7 +389,6 @@
             });
         }
 
-        // ==================== Swipe Gesture ====================
         let touchstartX = 0; let touchendX = 0; let touchstartY = 0; let touchendY = 0;
         function handleSwipe() {
             const diffX = touchstartX - touchendX;
@@ -388,20 +397,8 @@
                 if (diffX > 0) nextPeriod(); else prevPeriod();
             }
         }
-        const calContainer = document.getElementById('calendar-content');
-        if (calContainer) {
-            calContainer.addEventListener('touchstart', e => { 
-                touchstartX = e.changedTouches[0].screenX; 
-                touchstartY = e.changedTouches[0].screenY; 
-            }, {passive: true});
-            calContainer.addEventListener('touchend', e => { 
-                touchendX = e.changedTouches[0].screenX; 
-                touchendY = e.changedTouches[0].screenY; 
-                handleSwipe(); 
-            }, {passive: true});
-        }
 
-        // ==================== Auth ====================
+        // ==================== 身份驗證與初始化 ====================
         async function refreshData() {
             if (!currentUser) return;
             showLoading();
@@ -410,11 +407,14 @@
         }
 
         async function signInWithGoogle() {
-            if (!supabaseClient) return alert('系統初始化失敗，請檢查網路連線。');
+            if (!supabaseClient) {
+                alert('系統初始化連線失敗，請重新整理網頁。');
+                return;
+            }
             try {
                 const { error } = await supabaseClient.auth.signInWithOAuth({
                     provider: 'google', 
-                    options: { redirectTo: 'https://austing2021-debug.github.io/calendar/', queryParams: { prompt: 'select_account' } }
+                    options: { redirectTo: window.location.origin + window.location.pathname, queryParams: { prompt: 'select_account' } }
                 });
                 if (error) throw error;
             } catch (error) { alert('登入失敗：' + error.message); }
@@ -428,47 +428,61 @@
         async function checkUserAndInitialize() {
             showLoading();
             try {
-                if (!supabaseClient) throw new Error("Supabase client not loaded");
+                if (!supabaseClient) throw new Error("Supabase is null");
 
                 const { data: { session }, error } = await supabaseClient.auth.getSession();
                 if (error) throw error;
+                
                 const user = session?.user;
-
                 if (user) {
                     currentUser = user;
-                    document.getElementById('google-login-btn').classList.add('hidden');
-                    document.getElementById('header-logged-in').classList.remove('hidden');
-                    document.getElementById('header-logged-in').classList.add('flex');
+                    const loginBtn = document.getElementById('google-login-btn');
+                    const loggedInView = document.getElementById('header-logged-in');
+                    if(loginBtn) loginBtn.classList.add('hidden');
+                    if(loggedInView) {
+                        loggedInView.classList.remove('hidden');
+                        loggedInView.classList.add('flex');
+                    }
                     
-                    document.getElementById('calendar-lists-container').classList.remove('hidden');
-                    document.getElementById('calendar-lists-container').classList.add('flex');
+                    const calList = document.getElementById('calendar-lists-container');
+                    const upContainer = document.getElementById('upcoming-container');
+                    const shopContainer = document.getElementById('shopping-container');
                     
-                    document.getElementById('upcoming-container').classList.remove('hidden');
-                    document.getElementById('upcoming-container').classList.add('flex');
-                    document.getElementById('shopping-container').classList.remove('hidden');
-                    document.getElementById('shopping-container').classList.add('flex');
+                    if(calList) calList.classList.remove('hidden');
+                    if(calList) calList.classList.add('flex');
+                    if(upContainer) upContainer.classList.remove('hidden');
+                    if(upContainer) upContainer.classList.add('flex');
+                    if(shopContainer) shopContainer.classList.remove('hidden');
+                    if(shopContainer) shopContainer.classList.add('flex');
                     
-                    document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
-                    if (user.user_metadata?.avatar_url) document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
+                    const nameEl = document.getElementById('header-name');
+                    if(nameEl) nameEl.textContent = user.user_metadata?.full_name || user.email;
+                    
+                    const avatarEl = document.getElementById('header-avatar');
+                    if (avatarEl && user.user_metadata?.avatar_url) avatarEl.src = user.user_metadata.avatar_url;
 
                     await checkJoinRequest();
                     await loadCalendars();
                 } else {
-                    document.getElementById('google-login-btn').classList.remove('hidden');
-                    document.getElementById('header-logged-in').classList.add('hidden');
+                    const loginBtn = document.getElementById('google-login-btn');
+                    const loggedInView = document.getElementById('header-logged-in');
+                    if(loginBtn) loginBtn.classList.remove('hidden');
+                    if(loggedInView) loggedInView.classList.add('hidden');
                     hideLoading();
                     renderCurrentView();
                 }
             } catch (err) {
                 console.error("Auth init error:", err);
-                document.getElementById('google-login-btn').classList.remove('hidden');
-                document.getElementById('header-logged-in').classList.add('hidden');
+                const loginBtn = document.getElementById('google-login-btn');
+                const loggedInView = document.getElementById('header-logged-in');
+                if(loginBtn) loginBtn.classList.remove('hidden');
+                if(loggedInView) loggedInView.classList.add('hidden');
                 hideLoading();
                 renderCurrentView();
             }
         }
 
-        // ==================== Calendar Management ====================
+        // ==================== 行事曆本管理 ====================
         async function checkJoinRequest() {
             const joinId = new URLSearchParams(window.location.search).get('join');
             if (joinId && currentUser && supabaseClient) {
@@ -532,7 +546,7 @@
         function toggleEditCalendars() {
             isEditingCalendars = !isEditingCalendars;
             const btn = document.getElementById('edit-cal-btn');
-            if (btn) {
+            if(btn) {
                 btn.classList.toggle('text-[#EF8275]', isEditingCalendars);
                 btn.classList.toggle('text-slate-400', !isEditingCalendars);
             }
@@ -568,7 +582,7 @@
 
         function renderCalendarListUI() {
             const listEl = document.getElementById('my-calendars-list');
-            if (!listEl) return;
+            if(!listEl) return;
             listEl.innerHTML = myCalendars.map(cal => `
                 <div class="flex items-center px-3 py-2 rounded-xl transition-colors ${cal.id === currentCalendarId ? 'bg-[#4F97E9]/10 border border-[#4F97E9]/20' : 'hover:bg-slate-50 border border-transparent'}">
                     <div class="flex-1 flex items-center cursor-pointer min-w-0" onclick="switchCalendar('${cal.id}')">
@@ -585,7 +599,7 @@
             `).join('');
         }
 
-        // ==================== Trips CRUD ====================
+        // ==================== 行程系統 (Trips) ====================
         async function fetchTrips() {
             if (!currentCalendarId || !supabaseClient) return hideLoading();
             try {
@@ -629,7 +643,6 @@
             }
         }
 
-        // ==================== Upcoming ====================
         function toggleUpcoming() {
             isUpcomingExpanded = !isUpcomingExpanded;
             renderUpcoming();
@@ -682,7 +695,7 @@
             }).join('');
         }
 
-        // ==================== Shopping List ====================
+        // ==================== 待買清單 (Shopping) ====================
         function toggleShopping() {
             isShoppingExpanded = !isShoppingExpanded;
             renderShoppingList();
@@ -738,13 +751,19 @@
             } else {
                 shoppingItems.forEach(item => addShoppingItemInput(item));
             }
-            document.getElementById('shopping-modal').classList.remove('hidden');
-            document.getElementById('shopping-modal').classList.add('flex');
+            const modal = document.getElementById('shopping-modal');
+            if(modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
         }
         
         function closeShoppingModal() {
-            document.getElementById('shopping-modal').classList.remove('flex');
-            document.getElementById('shopping-modal').classList.add('hidden');
+            const modal = document.getElementById('shopping-modal');
+            if(modal) {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }
         }
 
         function addShoppingItemInput(item = null) {
@@ -813,7 +832,7 @@
             closeShoppingModal();
         }
 
-        // ==================== Popover / Cell Click Event Logic ====================
+        // ==================== Popover 與 點擊邏輯 ====================
         function handleCellClick(e, dateStr) {
             if (e && e.target && e.target.closest('.event-pill')) return;
             showDayDetail(dateStr);
@@ -833,6 +852,8 @@
 
         function formatPopoverDate(trip) {
             const startD = new Date(trip.startDate);
+            if(isNaN(startD.getTime())) return '';
+            
             let sStr = `${startD.getFullYear()}年${startD.getMonth()+1}月${startD.getDate()}日`;
             if (trip.startTime) sStr += ` ${trip.startTime}`;
             
@@ -858,6 +879,7 @@
             if (e) e.stopPropagation();
             currentPopoverTrip = trip;
             const popover = document.getElementById('event-popover');
+            if(!popover) return;
             
             document.getElementById('popover-title').textContent = trip.title;
             document.getElementById('popover-color').style.backgroundColor = trip.color || '#4F97E9';
@@ -909,7 +931,7 @@
             }
         }
 
-        // ==================== Modal Action bindings ====================
+        // ==================== 表單與 Modal 邏輯 ====================
         function handleRepeatCheck(clickedBox) {
             const boxes = document.querySelectorAll('.repeat-checkbox');
             boxes.forEach(box => {
@@ -919,10 +941,11 @@
         }
 
         function toggleAllDay() {
-            const isAllDay = document.getElementById('all-day-checkbox').checked;
+            const isAllDay = document.getElementById('all-day-checkbox')?.checked;
             const endDate = document.getElementById('end-date');
             const startTime = document.getElementById('start-time');
             const endTime = document.getElementById('end-time');
+            if(!endDate || !startTime || !endTime) return;
             
             if (isAllDay) {
                 endDate.value = document.getElementById('start-date').value;
@@ -957,7 +980,7 @@
                 opts.classList.remove('flex');
                 opts.classList.add('hidden');
             } else {
-                // 【核心除錯】：已修正前一版本中 opts.opts 的 Fatal Typo Bug
+                // 安全修正：移除多餘的 opts.opts
                 opts.classList.remove('hidden');
                 opts.classList.add('flex');
                 toggleRepeatEndInput();
@@ -965,7 +988,7 @@
         }
 
         function toggleRepeatEndInput() {
-            const endType = document.getElementById('repeat-end-type').value;
+            const endType = document.getElementById('repeat-end-type')?.value;
             const container = document.getElementById('repeat-end-value-container');
             const dateInput = document.getElementById('repeat-until-date');
             const countInput = document.getElementById('repeat-count');
@@ -997,113 +1020,6 @@
             const d = String(dateObj.getDate()).padStart(2, '0');
             return `${y}-${m}-${d}`;
         }
-
-        document.getElementById('trip-form').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            if (!currentCalendarId || !currentUser || !supabaseClient) return alert('請先登入');
-            
-            try {
-                showLoading();
-                const startDateVal = document.getElementById('start-date').value;
-                const endDateVal = document.getElementById('end-date').value || startDateVal;
-                
-                const checkedRepeat = document.querySelector('.repeat-checkbox:checked');
-                const repeatType = checkedRepeat ? checkedRepeat.value : 'none';
-
-                const baseTrip = {
-                    calendar_id: currentCalendarId, 
-                    title: document.getElementById('trip-title').value.trim(),
-                    start_time: document.getElementById('start-time').value || null,
-                    end_time: document.getElementById('end-time').value || null,
-                    location: document.getElementById('location').value.trim(),
-                    description: document.getElementById('trip-desc').value.trim(),
-                    color: selectedColor, 
-                    created_by: currentUser.id
-                };
-
-                if (editingTripId) {
-                    await supabaseClient.from('trips').update({
-                        ...baseTrip,
-                        start_date: startDateVal,
-                        end_date: endDateVal
-                    }).eq('id', editingTripId);
-                } else {
-                    if (repeatType === 'none') {
-                        await supabaseClient.from('trips').insert({
-                            ...baseTrip,
-                            start_date: startDateVal,
-                            end_date: endDateVal
-                        });
-                    } else {
-                        const endType = document.getElementById('repeat-end-type').value;
-                        let currentStart = new Date(startDateVal + 'T00:00:00');
-                        let currentEnd = new Date(endDateVal + 'T00:00:00');
-                        let count = 0;
-                        let maxCount = 100; 
-                        let tripsToInsert = [];
-                        
-                        if (endType === 'count') {
-                            maxCount = parseInt(document.getElementById('repeat-count').value) || 1;
-                        } else if (endType === 'forever') {
-                            if (repeatType === 'daily') maxCount = 365; 
-                            if (repeatType === 'weekly') maxCount = 156; 
-                            if (repeatType === 'monthly') maxCount = 60; 
-                            if (repeatType === 'yearly') maxCount = 10;  
-                        }
-                        
-                        let untilDate = endType === 'until_date' && document.getElementById('repeat-until-date').value 
-                            ? new Date(document.getElementById('repeat-until-date').value + 'T00:00:00') 
-                            : new Date('2100-01-01T00:00:00');
-                        
-                        while (count < maxCount && currentStart <= untilDate) {
-                            tripsToInsert.push({
-                                ...baseTrip,
-                                start_date: formatDateLocal(currentStart),
-                                end_date: formatDateLocal(currentEnd)
-                            });
-                            
-                            if (repeatType === 'daily') {
-                                currentStart.setDate(currentStart.getDate() + 1);
-                                currentEnd.setDate(currentEnd.getDate() + 1);
-                            } else if (repeatType === 'weekly') {
-                                currentStart.setDate(currentStart.getDate() + 7);
-                                currentEnd.setDate(currentEnd.getDate() + 7);
-                            } else if (repeatType === 'monthly') {
-                                currentStart.setMonth(currentStart.getMonth() + 1);
-                                currentEnd.setMonth(currentEnd.getMonth() + 1);
-                            } else if (repeatType === 'yearly') {
-                                currentStart.setFullYear(currentStart.getFullYear() + 1);
-                                currentEnd.setFullYear(currentEnd.getFullYear() + 1);
-                            }
-                            count++;
-                        }
-                        await supabaseClient.from('trips').insert(tripsToInsert);
-                    }
-                }
-                
-                closeTripModal();
-                await fetchTrips();
-            } catch (error) {
-                hideLoading();
-                alert('儲存失敗：' + error.message);
-                console.error(error);
-            }
-        });
-
-        document.getElementById('start-date').addEventListener('change', function(e) {
-            const endInput = document.getElementById('end-date');
-            if (!endInput.value || endInput.value < e.target.value) {
-                endInput.min = e.target.value; 
-            }
-            
-            if (document.getElementById('all-day-checkbox').checked) {
-                endInput.value = e.target.value;
-            } else {
-                if (endInput.value && endInput.value < e.target.value) {
-                    endInput.value = e.target.value;
-                }
-            }
-        });
 
         async function deleteTrip() {
             if (!editingTripId || !confirm('確定要永久刪除此行程嗎？') || !supabaseClient) return;
@@ -1532,9 +1448,12 @@
             const holiday = getHoliday(dateStr), lunarTxt = getShortLunar(dateStr);
             let badgeHtml = holiday ? `<span class="bg-[#F0958B] text-white text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${holiday}</span>` : `<span class="bg-[#ffffff] text-black border border-slate-300 text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${lunarTxt}</span>`;
             
-            document.getElementById('detail-date-title').innerHTML = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${WEEKDAYS[d.getDay()]}) ${badgeHtml}`;
+            const titleEl = document.getElementById('detail-date-title');
+            if(titleEl) titleEl.innerHTML = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${WEEKDAYS[d.getDay()]}) ${badgeHtml}`;
             
             const list = document.getElementById('detail-events-list');
+            if(!list) return;
+            
             const dayTrips = trips.filter(t => t.startDate <= dateStr && (!t.endDate || t.endDate >= dateStr)).sort((a,b) => (a.startTime||'').localeCompare(b.startTime||''));
             
             if (dayTrips.length === 0) {
@@ -1549,20 +1468,28 @@
                 `).join('');
             }
             
-            document.getElementById('day-detail-panel').classList.remove('translate-x-full');
-            document.getElementById('detail-overlay').classList.remove('hidden');
+            const panel = document.getElementById('day-detail-panel');
+            const overlay = document.getElementById('detail-overlay');
+            if(panel) panel.classList.remove('translate-x-full');
+            if(overlay) overlay.classList.remove('hidden');
         }
 
-        // ==================== 視窗操作函數 ====================
         function closeDayDetail() {
-            document.getElementById('day-detail-panel').classList.add('translate-x-full');
-            document.getElementById('detail-overlay').classList.add('hidden');
+            const panel = document.getElementById('day-detail-panel');
+            const overlay = document.getElementById('detail-overlay');
+            if(panel) panel.classList.add('translate-x-full');
+            if(overlay) overlay.classList.add('hidden');
         }
 
+        // ==================== Modal 與表單邏輯 ====================
         function openTripModal(trip = null, prefillDate = null) {
-            document.getElementById('trip-modal').classList.remove('hidden');
-            document.getElementById('trip-modal').classList.add('flex');
-            document.getElementById('trip-form').reset();
+            const modal = document.getElementById('trip-modal');
+            const form = document.getElementById('trip-form');
+            if(!modal || !form) return;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            form.reset();
             
             const saveBtn = document.getElementById('save-trip-btn');
             const deleteBtn = document.getElementById('delete-trip-btn');
@@ -1576,60 +1503,83 @@
                 input.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
             });
             
-            saveBtn.classList.remove('hidden');
-            document.getElementById('color-picker-label').classList.remove('hidden');
-            document.getElementById('color-picker').classList.remove('hidden');
+            if(saveBtn) saveBtn.classList.remove('hidden');
+            const cpLabel = document.getElementById('color-picker-label');
+            const cp = document.getElementById('color-picker');
+            if(cpLabel) cpLabel.classList.remove('hidden');
+            if(cp) cp.classList.remove('hidden');
 
-            document.getElementById('all-day-checkbox').checked = false;
+            const allDayBox = document.getElementById('all-day-checkbox');
+            if(allDayBox) allDayBox.checked = false;
+            
             document.querySelectorAll('.repeat-checkbox').forEach(box => box.checked = false);
             toggleRepeatOptions();
             toggleAllDay();
 
             if (trip) {
                 editingTripId = trip.id; 
-                repeatSection.classList.add('hidden'); 
+                if(repeatSection) repeatSection.classList.add('hidden'); 
                 if(repeatGroup) repeatGroup.style.display = 'none';
 
-                document.getElementById('start-date').value = trip.startDate || '';
-                document.getElementById('end-date').value = trip.endDate || '';
-                document.getElementById('end-date').min = trip.startDate || ''; 
-                
-                if (!trip.startTime && !trip.endTime && trip.startDate !== trip.endDate) {
-                    document.getElementById('all-day-checkbox').checked = true;
-                    toggleAllDay();
-                } else {
-                    document.getElementById('start-time').value = trip.startTime || '';
-                    document.getElementById('end-time').value = trip.endTime || '';
+                const sd = document.getElementById('start-date');
+                const ed = document.getElementById('end-date');
+                if(sd) sd.value = trip.startDate || '';
+                if(ed) {
+                    ed.value = trip.endDate || '';
+                    ed.min = trip.startDate || ''; 
                 }
                 
-                modalTitle.textContent = '編輯行程'; 
-                saveBtn.textContent = '更新';
-                deleteBtn.classList.remove('hidden');
+                if (!trip.startTime && !trip.endTime && trip.startDate !== trip.endDate) {
+                    if(allDayBox) allDayBox.checked = true;
+                    toggleAllDay();
+                } else {
+                    const st = document.getElementById('start-time');
+                    const et = document.getElementById('end-time');
+                    if(st) st.value = trip.startTime || '';
+                    if(et) et.value = trip.endTime || '';
+                }
                 
-                document.getElementById('trip-title').value = trip.title || '';
-                document.getElementById('location').value = trip.location || '';
-                document.getElementById('trip-desc').value = trip.description || '';
+                if(modalTitle) modalTitle.textContent = '編輯行程'; 
+                if(saveBtn) saveBtn.textContent = '更新';
+                if(deleteBtn) deleteBtn.classList.remove('hidden');
+                
+                const titleInput = document.getElementById('trip-title');
+                const locInput = document.getElementById('location');
+                const descInput = document.getElementById('trip-desc');
+                
+                if(titleInput) titleInput.value = trip.title || '';
+                if(locInput) locInput.value = trip.location || '';
+                if(descInput) descInput.value = trip.description || '';
                 if (trip.color) { selectedColor = trip.color; }
             } else {
                 editingTripId = null; 
-                document.getElementById('repeat-end-type').value = 'forever';
+                const ret = document.getElementById('repeat-end-type');
+                if(ret) ret.value = 'forever';
                 if(repeatGroup) repeatGroup.style.display = 'flex'; 
                 toggleRepeatOptions();
 
-                modalTitle.textContent = '新增行程'; 
-                saveBtn.textContent = '儲存';
-                deleteBtn.classList.add('hidden');
+                if(modalTitle) modalTitle.textContent = '新增行程'; 
+                if(saveBtn) saveBtn.textContent = '儲存';
+                if(deleteBtn) deleteBtn.classList.add('hidden');
+                
                 const d = prefillDate || new Date().toISOString().split('T')[0];
-                document.getElementById('start-date').value = d; 
-                document.getElementById('end-date').value = d;
-                document.getElementById('end-date').min = d; 
+                const sd = document.getElementById('start-date');
+                const ed = document.getElementById('end-date');
+                if(sd) sd.value = d; 
+                if(ed) {
+                    ed.value = d;
+                    ed.min = d; 
+                }
             }
             initColorPicker();
         }
 
         function closeTripModal() {
-            document.getElementById('trip-modal').classList.remove('flex'); 
-            document.getElementById('trip-modal').classList.add('hidden');
+            const modal = document.getElementById('trip-modal');
+            if(modal) {
+                modal.classList.remove('flex'); 
+                modal.classList.add('hidden');
+            }
         }
 
         function initColorPicker() {
@@ -1647,25 +1597,143 @@
             });
         }
 
-        // ==================== 導航操作 ====================
+        // ==================== 生命週期與事件綁定 ====================
         function prevPeriod() {
             if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() - 1);
             else if (currentView === 'week') currentDate.setDate(currentDate.getDate() - 7);
             else currentDate.setFullYear(currentDate.getFullYear() - 1);
             renderCurrentView();
         }
+        
         function nextPeriod() {
             if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() + 1);
             else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + 7);
             else currentDate.setFullYear(currentDate.getFullYear() + 1);
             renderCurrentView();
         }
+        
         function goToday() { 
             currentDate = new Date(); 
             renderCurrentView(); 
         }
 
-        window.onload = async () => { 
+        // 強制在 DOM 完全載入後才綁定表單事件，確保不會發生 null error
+        document.addEventListener('DOMContentLoaded', async () => {
+            const form = document.getElementById('trip-form');
+            if (form) {
+                form.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    if (!currentCalendarId || !currentUser || !supabaseClient) return alert('請先登入');
+                    
+                    try {
+                        showLoading();
+                        const startDateVal = document.getElementById('start-date').value;
+                        const endDateVal = document.getElementById('end-date').value || startDateVal;
+                        
+                        const checkedRepeat = document.querySelector('.repeat-checkbox:checked');
+                        const repeatType = checkedRepeat ? checkedRepeat.value : 'none';
+
+                        const baseTrip = {
+                            calendar_id: currentCalendarId, 
+                            title: document.getElementById('trip-title').value.trim(),
+                            start_time: document.getElementById('start-time').value || null,
+                            end_time: document.getElementById('end-time').value || null,
+                            location: document.getElementById('location').value.trim(),
+                            description: document.getElementById('trip-desc').value.trim(),
+                            color: selectedColor, 
+                            created_by: currentUser.id
+                        };
+
+                        if (editingTripId) {
+                            await supabaseClient.from('trips').update({
+                                ...baseTrip,
+                                start_date: startDateVal,
+                                end_date: endDateVal
+                            }).eq('id', editingTripId);
+                        } else {
+                            if (repeatType === 'none') {
+                                await supabaseClient.from('trips').insert({
+                                    ...baseTrip,
+                                    start_date: startDateVal,
+                                    end_date: endDateVal
+                                });
+                            } else {
+                                const endType = document.getElementById('repeat-end-type').value;
+                                let currentStart = new Date(startDateVal + 'T00:00:00');
+                                let currentEnd = new Date(endDateVal + 'T00:00:00');
+                                let count = 0;
+                                let maxCount = 100; 
+                                let tripsToInsert = [];
+                                
+                                if (endType === 'count') {
+                                    maxCount = parseInt(document.getElementById('repeat-count').value) || 1;
+                                } else if (endType === 'forever') {
+                                    if (repeatType === 'daily') maxCount = 365; 
+                                    if (repeatType === 'weekly') maxCount = 156; 
+                                    if (repeatType === 'monthly') maxCount = 60; 
+                                    if (repeatType === 'yearly') maxCount = 10;  
+                                }
+                                
+                                let untilDate = endType === 'until_date' && document.getElementById('repeat-until-date').value 
+                                    ? new Date(document.getElementById('repeat-until-date').value + 'T00:00:00') 
+                                    : new Date('2100-01-01T00:00:00');
+                                
+                                while (count < maxCount && currentStart <= untilDate) {
+                                    tripsToInsert.push({
+                                        ...baseTrip,
+                                        start_date: formatDateLocal(currentStart),
+                                        end_date: formatDateLocal(currentEnd)
+                                    });
+                                    
+                                    if (repeatType === 'daily') {
+                                        currentStart.setDate(currentStart.getDate() + 1);
+                                        currentEnd.setDate(currentEnd.getDate() + 1);
+                                    } else if (repeatType === 'weekly') {
+                                        currentStart.setDate(currentStart.getDate() + 7);
+                                        currentEnd.setDate(currentEnd.getDate() + 7);
+                                    } else if (repeatType === 'monthly') {
+                                        currentStart.setMonth(currentStart.getMonth() + 1);
+                                        currentEnd.setMonth(currentEnd.getMonth() + 1);
+                                    } else if (repeatType === 'yearly') {
+                                        currentStart.setFullYear(currentStart.getFullYear() + 1);
+                                        currentEnd.setFullYear(currentEnd.getFullYear() + 1);
+                                    }
+                                    count++;
+                                }
+                                await supabaseClient.from('trips').insert(tripsToInsert);
+                            }
+                        }
+                        
+                        closeTripModal();
+                        await fetchTrips();
+                    } catch (error) {
+                        hideLoading();
+                        alert('儲存失敗：' + error.message);
+                    }
+                });
+            }
+
+            const startDateInput = document.getElementById('start-date');
+            if (startDateInput) {
+                startDateInput.addEventListener('change', function(e) {
+                    const endInput = document.getElementById('end-date');
+                    if(!endInput) return;
+                    
+                    if (!endInput.value || endInput.value < e.target.value) {
+                        endInput.min = e.target.value; 
+                    }
+                    
+                    const allDayBox = document.getElementById('all-day-checkbox');
+                    if (allDayBox && allDayBox.checked) {
+                        endInput.value = e.target.value;
+                    } else {
+                        if (endInput.value && endInput.value < e.target.value) {
+                            endInput.value = e.target.value;
+                        }
+                    }
+                });
+            }
+
             try {
                 switchView('month');
                 await checkUserAndInitialize(); 
@@ -1673,7 +1741,7 @@
                 console.error("Initialization error:", err);
                 renderCurrentView(); 
             }
-        };
+        });
     </script>
 </body>
 </html>
