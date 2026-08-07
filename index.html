@@ -59,7 +59,7 @@
 
     <div class="h-14 md:h-16 border-b bg-white px-2 md:px-6 flex items-center justify-between flex-shrink-0 z-40 relative shadow-sm w-full gap-2">
         <div class="flex items-center gap-x-1.5 md:gap-x-2 flex-shrink-0 z-20 relative">
-            <button onclick="toggleSidebar()" class="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center text-[#2C2C54] border-2 border-[#2C2C54] rounded-full hover:bg-slate-50 transition cursor-pointer">
+            <button type="button" onclick="toggleSidebar()" class="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center text-[#2C2C54] border-2 border-[#2C2C54] rounded-full hover:bg-slate-50 transition cursor-pointer">
                 <i class="fa-solid fa-bars text-[13px] md:text-lg pointer-events-none"></i>
             </button>
             <div class="hidden sm:flex items-center gap-x-2">
@@ -123,9 +123,9 @@
                     <div class="flex justify-between items-center mb-3">
                         <span class="text-[13px] font-bold text-slate-500">我的行事曆本</span>
                         <div class="flex gap-1">
-                            <button onclick="createNewCalendar()" class="flex items-center gap-1 text-[#4F97E9] hover:bg-blue-50 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-plus"></i> 新增</button>
-                            <button onclick="toggleEditCalendars()" id="edit-cal-btn" class="flex items-center gap-1 text-slate-400 hover:text-slate-600 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-pen"></i> 編輯</button>
-                            <button onclick="generateShareLink()" class="flex items-center gap-1 text-emerald-500 hover:bg-emerald-50 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-link"></i> 共用</button>
+                            <button type="button" onclick="createNewCalendar()" class="flex items-center gap-1 text-[#4F97E9] hover:bg-blue-50 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-plus"></i> 新增</button>
+                            <button type="button" onclick="toggleEditCalendars()" id="edit-cal-btn" class="flex items-center gap-1 text-slate-400 hover:text-slate-600 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-pen"></i> 編輯</button>
+                            <button type="button" onclick="generateShareLink()" class="flex items-center gap-1 text-emerald-500 hover:bg-emerald-50 px-1.5 py-1 rounded text-xs transition font-semibold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-link"></i> 共用</button>
                         </div>
                     </div>
                     <div id="my-calendars-list" class="space-y-1.5 mb-6"></div>
@@ -144,7 +144,7 @@
                                 <span>近期活動</span>
                                 <span id="upcoming-count" class="bg-[#EF8275] text-white px-2 py-0.5 rounded-full text-[10px] ml-2">0</span>
                             </div>
-                            <button id="upcoming-toggle-btn" class="hidden text-slate-400 hover:text-[#4F97E9] px-1 transition cursor-pointer" onclick="toggleUpcoming()">
+                            <button type="button" id="upcoming-toggle-btn" class="hidden text-slate-400 hover:text-[#4F97E9] px-1 transition cursor-pointer" onclick="toggleUpcoming()">
                                 <i class="fa-solid fa-plus text-[12px]"></i>
                             </button>
                         </div>
@@ -155,8 +155,8 @@
                         <div class="text-[14px] font-bold text-slate-500 mb-3 flex items-center justify-between">
                             <span>待買清單</span>
                             <div class="flex items-center gap-2">
-                                <button id="shopping-edit-btn" class="text-slate-400 hover:text-[#4F97E9] transition cursor-pointer" onclick="openShoppingModal()"><i class="fa-solid fa-pen text-[12px]"></i></button>
-                                <button id="shopping-toggle-btn" class="hidden text-slate-400 hover:text-[#4F97E9] transition px-1 cursor-pointer" onclick="toggleShopping()"><i class="fa-solid fa-plus text-[12px]"></i></button>
+                                <button type="button" id="shopping-edit-btn" class="text-slate-400 hover:text-[#4F97E9] transition cursor-pointer" onclick="openShoppingModal()"><i class="fa-solid fa-pen text-[12px]"></i></button>
+                                <button type="button" id="shopping-toggle-btn" class="hidden text-slate-400 hover:text-[#4F97E9] transition px-1 cursor-pointer" onclick="toggleShopping()"><i class="fa-solid fa-plus text-[12px]"></i></button>
                             </div>
                         </div>
                         <div id="shopping-list" class="flex flex-col border-t border-slate-100 pt-1"></div>
@@ -317,9 +317,17 @@
 
     <script>
         // ==================== Supabase Client ====================
+        let supabaseClient = null;
         const SUPABASE_URL = 'https://qemfwpdkhbbqnxrcmuyi.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlbWZ3cGRraGJicW54cmNtdXlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNjQzNTUsImV4cCI6MjA5Nzk0MDM1NX0.e66XIq1JTjHcQRUAWkKDZKA3pFHOsRX_pLbS-yK74Gg';
-        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        try {
+            if (window.supabase) {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            }
+        } catch(e) {
+            console.error("Supabase init error:", e);
+        }
 
         let currentUser = null;
         let myCalendars = [];
@@ -330,7 +338,6 @@
         let isShoppingExpanded = false;
         let shoppingItems = [];
         let trips = []; 
-
         let currentPopoverTrip = null;
 
         function showLoading() { document.getElementById('loading-overlay').classList.remove('hidden'); }
@@ -349,9 +356,9 @@
         }
 
         function toggleProfileMenu(e) {
-            e.stopPropagation();
+            if(e) e.stopPropagation();
             const menu = document.getElementById('profile-menu');
-            menu.classList.toggle('hidden');
+            if(menu) menu.classList.toggle('hidden');
         }
 
         window.addEventListener('click', (e) => {
@@ -387,17 +394,44 @@
             }
         }
         const calContainer = document.getElementById('calendar-content');
-        calContainer.addEventListener('touchstart', e => { 
-            touchstartX = e.changedTouches[0].screenX; 
-            touchstartY = e.changedTouches[0].screenY; 
-        }, {passive: true});
-        calContainer.addEventListener('touchend', e => { 
-            touchendX = e.changedTouches[0].screenX; 
-            touchendY = e.changedTouches[0].screenY; 
-            handleSwipe(); 
-        }, {passive: true});
+        if (calContainer) {
+            calContainer.addEventListener('touchstart', e => { 
+                touchstartX = e.changedTouches[0].screenX; 
+                touchstartY = e.changedTouches[0].screenY; 
+            }, {passive: true});
+            calContainer.addEventListener('touchend', e => { 
+                touchendX = e.changedTouches[0].screenX; 
+                touchendY = e.changedTouches[0].screenY; 
+                handleSwipe(); 
+            }, {passive: true});
+        }
 
         // ==================== Auth ====================
+        function showLoginState(user) {
+            document.getElementById('google-login-btn').classList.add('hidden');
+            document.getElementById('header-logged-in').classList.remove('hidden');
+            document.getElementById('header-logged-in').classList.add('flex');
+            
+            document.getElementById('calendar-lists-container').classList.remove('hidden');
+            document.getElementById('calendar-lists-container').classList.add('flex');
+            document.getElementById('upcoming-container').classList.remove('hidden');
+            document.getElementById('upcoming-container').classList.add('flex');
+            document.getElementById('shopping-container').classList.remove('hidden');
+            document.getElementById('shopping-container').classList.add('flex');
+            
+            document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
+            if (user.user_metadata?.avatar_url) {
+                document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
+            }
+        }
+
+        function showLoginButton() {
+            document.getElementById('google-login-btn').classList.remove('hidden');
+            document.getElementById('header-logged-in').classList.add('hidden');
+            hideLoading();
+            renderCurrentView();
+        }
+
         async function refreshData() {
             if (!currentUser) return;
             showLoading();
@@ -406,6 +440,7 @@
         }
 
         async function signInWithGoogle() {
+            if (!supabaseClient) return alert('系統初始化失敗，請重新整理網頁。');
             try {
                 const { error } = await supabaseClient.auth.signInWithOAuth({
                     provider: 'google', 
@@ -415,44 +450,38 @@
             } catch (error) { alert('登入失敗：' + error.message); }
         }
 
-        async function signOut() { await supabaseClient.auth.signOut(); location.reload(); }
+        async function signOut() { 
+            if (supabaseClient) await supabaseClient.auth.signOut(); 
+            location.reload(); 
+        }
 
         async function checkUserAndInitialize() {
             showLoading();
-            const { data: { session }, error } = await supabaseClient.auth.getSession();
-            const user = session?.user;
+            try {
+                if (!supabaseClient) throw new Error("Supabase client not loaded");
+                
+                const { data: { session }, error } = await supabaseClient.auth.getSession();
+                if (error) throw error;
+                const user = session?.user;
 
-            if (user) {
-                currentUser = user;
-                document.getElementById('google-login-btn').classList.add('hidden');
-                document.getElementById('header-logged-in').classList.remove('hidden');
-                document.getElementById('header-logged-in').classList.add('flex');
-                
-                document.getElementById('calendar-lists-container').classList.remove('hidden');
-                document.getElementById('calendar-lists-container').classList.add('flex');
-                
-                document.getElementById('upcoming-container').classList.remove('hidden');
-                document.getElementById('upcoming-container').classList.add('flex');
-                document.getElementById('shopping-container').classList.remove('hidden');
-                document.getElementById('shopping-container').classList.add('flex');
-                
-                document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
-                if (user.user_metadata?.avatar_url) document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
-
-                await checkJoinRequest();
-                await loadCalendars();
-            } else {
-                document.getElementById('google-login-btn').classList.remove('hidden');
-                document.getElementById('header-logged-in').classList.add('hidden');
-                hideLoading();
-                renderCurrentView();
+                if (user) {
+                    currentUser = user;
+                    showLoginState(user);
+                    await checkJoinRequest();
+                    await loadCalendars();
+                } else {
+                    showLoginButton();
+                }
+            } catch (err) {
+                console.error("Auth check failed:", err);
+                showLoginButton();
             }
         }
 
         // ==================== Calendar Management ====================
         async function checkJoinRequest() {
             const joinId = new URLSearchParams(window.location.search).get('join');
-            if (joinId && currentUser) {
+            if (joinId && currentUser && supabaseClient) {
                 try {
                     const { data: existing } = await supabaseClient.from('calendar_members').select('id').eq('calendar_id', joinId).eq('user_id', currentUser.id).single();
                     if (!existing) {
@@ -473,46 +502,62 @@
         }
 
         async function loadCalendars() {
-            if (!currentUser) return;
-            const { data } = await supabaseClient.from('calendar_members').select('calendar_id, role, calendars(id, name)').eq('user_id', currentUser.id).order('created_at', { ascending: true });
-            if (data && data.length > 0) {
-                myCalendars = data.map(d => ({ ...d.calendars, role: d.role }));
-                if (!currentCalendarId || !myCalendars.find(c => c.id === currentCalendarId)) currentCalendarId = myCalendars[0].id;
-            } else {
-                const { data: newCal } = await supabaseClient.from('calendars').insert({ name: '我的預設行事曆', created_by: currentUser.id }).select().single();
-                if (newCal) {
-                    await supabaseClient.from('calendar_members').insert({ calendar_id: newCal.id, user_id: currentUser.id, role: 'owner' });
-                    myCalendars = [{...newCal, role: 'owner'}];
-                    currentCalendarId = newCal.id;
+            if (!currentUser || !supabaseClient) return;
+            try {
+                const { data, error } = await supabaseClient.from('calendar_members').select('calendar_id, role, calendars(id, name)').eq('user_id', currentUser.id).order('created_at', { ascending: true });
+                if (error) throw error;
+
+                if (data && data.length > 0) {
+                    myCalendars = data.map(d => ({ ...(d.calendars || {}), role: d.role })).filter(c => c.id);
+                    if (myCalendars.length > 0) {
+                        if (!currentCalendarId || !myCalendars.find(c => c.id === currentCalendarId)) currentCalendarId = myCalendars[0].id;
+                    }
+                } 
+                
+                if (myCalendars.length === 0) {
+                    const { data: newCal } = await supabaseClient.from('calendars').insert({ name: '我的預設行事曆', created_by: currentUser.id }).select().single();
+                    if (newCal) {
+                        await supabaseClient.from('calendar_members').insert({ calendar_id: newCal.id, user_id: currentUser.id, role: 'owner' });
+                        myCalendars = [{...newCal, role: 'owner'}];
+                        currentCalendarId = newCal.id;
+                    }
                 }
+                renderCalendarListUI();
+                await fetchTrips();
+            } catch(e) {
+                console.error("Load calendars error:", e);
+                hideLoading();
             }
-            renderCalendarListUI();
-            await fetchTrips();
         }
 
         async function createNewCalendar() {
             const name = prompt("請輸入新行事曆名稱：");
-            if (!name) return;
+            if (!name || !supabaseClient) return;
             showLoading();
-            const { data: newCal } = await supabaseClient.from('calendars').insert({ name: name, created_by: currentUser.id }).select().single();
-            if (newCal) {
-                await supabaseClient.from('calendar_members').insert({ calendar_id: newCal.id, user_id: currentUser.id, role: 'owner' });
-                currentCalendarId = newCal.id;
-                await loadCalendars();
-            } else { hideLoading(); }
+            try {
+                const { data: newCal } = await supabaseClient.from('calendars').insert({ name: name, created_by: currentUser.id }).select().single();
+                if (newCal) {
+                    await supabaseClient.from('calendar_members').insert({ calendar_id: newCal.id, user_id: currentUser.id, role: 'owner' });
+                    currentCalendarId = newCal.id;
+                    await loadCalendars();
+                }
+            } catch(e) {}
+            hideLoading();
         }
 
         function toggleEditCalendars() {
             isEditingCalendars = !isEditingCalendars;
             const btn = document.getElementById('edit-cal-btn');
-            btn.classList.toggle('text-[#EF8275]', isEditingCalendars);
-            btn.classList.toggle('text-slate-400', !isEditingCalendars);
+            if(btn) {
+                btn.classList.toggle('text-[#EF8275]', isEditingCalendars);
+                btn.classList.toggle('text-slate-400', !isEditingCalendars);
+            }
             renderCalendarListUI();
         }
 
         async function renameCalendar(id, oldName) {
             const newName = prompt("請輸入行事曆新名稱：", oldName);
-            if (newName && newName !== oldName) {
+            if (newName && newName !== oldName && supabaseClient) {
                 showLoading();
                 await supabaseClient.from('calendars').update({ name: newName }).eq('id', id);
                 await loadCalendars();
@@ -521,7 +566,7 @@
 
         async function deleteCalendar(id) {
             if (myCalendars.length <= 1) return alert('必須保留至少一個行事曆！');
-            if (confirm('確定要永久刪除此行事曆及裡面所有行程嗎？')) {
+            if (confirm('確定要永久刪除此行事曆及裡面所有行程嗎？') && supabaseClient) {
                 showLoading();
                 await supabaseClient.from('calendars').delete().eq('id', id);
                 if (currentCalendarId === id) currentCalendarId = myCalendars.find(c => c.id !== id)?.id;
@@ -539,6 +584,7 @@
 
         function renderCalendarListUI() {
             const listEl = document.getElementById('my-calendars-list');
+            if(!listEl) return;
             listEl.innerHTML = myCalendars.map(cal => `
                 <div class="flex items-center px-3 py-2 rounded-xl transition-colors ${cal.id === currentCalendarId ? 'bg-[#4F97E9]/10 border border-[#4F97E9]/20' : 'hover:bg-slate-50 border border-transparent'}">
                     <div class="flex-1 flex items-center cursor-pointer min-w-0" onclick="switchCalendar('${cal.id}')">
@@ -556,42 +602,48 @@
         }
 
         // ==================== Trips CRUD ====================
-        let editingTripId = null;
-
         async function fetchTrips() {
-            if (!currentCalendarId) return hideLoading();
-            const { data, error } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
-            
-            const allRawTrips = data || [];
-            
-            const shoppingTrip = allRawTrips.find(t => t.title === '___SYSTEM_SHOPPING_LIST___');
-            if (shoppingTrip) {
-                try { shoppingItems = JSON.parse(shoppingTrip.description); } catch(e) { shoppingItems = []; }
-            } else {
-                shoppingItems = [];
+            if (!currentCalendarId || !supabaseClient) return hideLoading();
+            try {
+                const { data, error } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
+                if (error) throw error;
+                
+                const allRawTrips = data || [];
+                const shoppingTrip = allRawTrips.find(t => t.title === '___SYSTEM_SHOPPING_LIST___');
+                if (shoppingTrip) {
+                    try { shoppingItems = JSON.parse(shoppingTrip.description); } catch(e) { shoppingItems = []; }
+                } else {
+                    shoppingItems = [];
+                }
+                
+                const normalTrips = allRawTrips.filter(t => t.title !== '___SYSTEM_SHOPPING_LIST___');
+                const todayFallback = new Date().toISOString().split('T')[0];
+                
+                trips = normalTrips.map(t => ({
+                    id: t.id, 
+                    title: t.title || '未命名行程', 
+                    startDate: t.start_date || todayFallback, 
+                    endDate: t.end_date || t.start_date || todayFallback,
+                    startTime: t.start_time || null, 
+                    endTime: t.end_time || null, 
+                    location: t.location || '',
+                    description: t.description || '', 
+                    color: t.color || '#4F97E9'
+                }));
+            } catch(e) {
+                console.error("Fetch trips error:", e);
+                trips = [];
             }
-            
-            const normalTrips = allRawTrips.filter(t => t.title !== '___SYSTEM_SHOPPING_LIST___');
-            
-            // 嚴格的安全資料轉換，防止 Null 導致畫面當機
-            const todayFallback = new Date().toISOString().split('T')[0];
-            trips = normalTrips.map(t => ({
-                id: t.id, 
-                title: t.title || '未命名行程', 
-                startDate: t.start_date || todayFallback, 
-                endDate: t.end_date || t.start_date || todayFallback,
-                startTime: t.start_time || null, 
-                endTime: t.end_time || null, 
-                location: t.location || '',
-                description: t.description || '', 
-                color: t.color || '#4F97E9'
-            }));
             
             hideLoading();
             renderCurrentView();
             renderUpcoming();
             renderShoppingList();
-            if (selectedDate && !document.getElementById('day-detail-panel').classList.contains('translate-x-full')) showDayDetail(selectedDate);
+            
+            const detailPanel = document.getElementById('day-detail-panel');
+            if (selectedDate && detailPanel && !detailPanel.classList.contains('translate-x-full')) {
+                showDayDetail(selectedDate);
+            }
         }
 
         // ==================== Upcoming ====================
@@ -614,16 +666,16 @@
             countEl.textContent = future.length;
             
             if (future.length === 0) {
-                toggleBtn.classList.add('hidden');
+                if(toggleBtn) toggleBtn.classList.add('hidden');
                 c.innerHTML = `<div class="px-3 py-4 text-xs text-slate-400 text-center bg-slate-50 rounded-xl">未來一個月內無行程</div>`;
                 return;
             }
             
             if (future.length > 3) {
-                toggleBtn.classList.remove('hidden');
-                toggleBtn.innerHTML = isUpcomingExpanded ? '<i class="fa-solid fa-minus text-[12px]"></i>' : '<i class="fa-solid fa-plus text-[12px]"></i>';
+                if(toggleBtn) toggleBtn.classList.remove('hidden');
+                if(toggleBtn) toggleBtn.innerHTML = isUpcomingExpanded ? '<i class="fa-solid fa-minus text-[12px]"></i>' : '<i class="fa-solid fa-plus text-[12px]"></i>';
             } else {
-                toggleBtn.classList.add('hidden');
+                if(toggleBtn) toggleBtn.classList.add('hidden');
             }
             
             const limit = isUpcomingExpanded ? future.length : 3;
@@ -668,16 +720,16 @@
             if (!container || !currentUser) return;
 
             if (shoppingItems.length === 0) {
-                toggleBtn.classList.add('hidden');
+                if(toggleBtn) toggleBtn.classList.add('hidden');
                 container.innerHTML = `<div class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl">目前無待辦項目</div>`;
                 return;
             }
 
             if (shoppingItems.length > 3) {
-                toggleBtn.classList.remove('hidden');
-                toggleBtn.innerHTML = isShoppingExpanded ? '<i class="fa-solid fa-minus text-[12px]"></i>' : '<i class="fa-solid fa-plus text-[12px]"></i>';
+                if(toggleBtn) toggleBtn.classList.remove('hidden');
+                if(toggleBtn) toggleBtn.innerHTML = isShoppingExpanded ? '<i class="fa-solid fa-minus text-[12px]"></i>' : '<i class="fa-solid fa-plus text-[12px]"></i>';
             } else {
-                toggleBtn.classList.add('hidden');
+                if(toggleBtn) toggleBtn.classList.add('hidden');
             }
 
             const limit = isShoppingExpanded ? shoppingItems.length : 3;
@@ -697,7 +749,7 @@
 
         function openShoppingModal() {
             const list = document.getElementById('shopping-edit-list');
-            list.innerHTML = '';
+            if(list) list.innerHTML = '';
             if (shoppingItems.length === 0) {
                 addShoppingItemInput(); 
             } else {
@@ -714,6 +766,7 @@
 
         function addShoppingItemInput(item = null) {
             const list = document.getElementById('shopping-edit-list');
+            if(!list) return;
             const id = item ? item.id : Date.now() + Math.random().toString(36).substr(2, 9);
             const title = item ? item.title : '';
             const subtext = item ? item.subtext : '';
@@ -735,25 +788,27 @@
         }
 
         async function saveShoppingListToDB() {
-            if (!currentCalendarId) return;
+            if (!currentCalendarId || !supabaseClient) return;
             const listString = JSON.stringify(shoppingItems);
             
-            const { data } = await supabaseClient.from('trips').select('id').eq('calendar_id', currentCalendarId).eq('title', '___SYSTEM_SHOPPING_LIST___').single();
-            
-            if (data) {
-                await supabaseClient.from('trips').update({ description: listString }).eq('id', data.id);
-            } else {
-                const dbData = {
-                    calendar_id: currentCalendarId,
-                    title: '___SYSTEM_SHOPPING_LIST___',
-                    start_date: new Date().toISOString().split('T')[0],
-                    end_date: new Date().toISOString().split('T')[0],
-                    description: listString,
-                    color: '#FFFFFF',
-                    created_by: currentUser.id
-                };
-                await supabaseClient.from('trips').insert(dbData);
-            }
+            try {
+                const { data } = await supabaseClient.from('trips').select('id').eq('calendar_id', currentCalendarId).eq('title', '___SYSTEM_SHOPPING_LIST___').single();
+                
+                if (data) {
+                    await supabaseClient.from('trips').update({ description: listString }).eq('id', data.id);
+                } else {
+                    const dbData = {
+                        calendar_id: currentCalendarId,
+                        title: '___SYSTEM_SHOPPING_LIST___',
+                        start_date: new Date().toISOString().split('T')[0],
+                        end_date: new Date().toISOString().split('T')[0],
+                        description: listString,
+                        color: '#FFFFFF',
+                        created_by: currentUser.id
+                    };
+                    await supabaseClient.from('trips').insert(dbData);
+                }
+            } catch(e) {}
             await fetchTrips(); 
         }
 
@@ -776,10 +831,7 @@
         }
 
         // ==================== Popover / Cell Click Event Logic ====================
-        
-        // 【核心安全重構】：完全消滅 inline 字串拼接，統一由事件代理判斷
         function handleCellClick(e, dateStr) {
-            // 如果點擊的是行程 (event-pill)，就不要打開單日詳細側邊欄
             if (e && e.target && e.target.closest('.event-pill')) return;
             showDayDetail(dateStr);
         }
@@ -864,7 +916,7 @@
         }
 
         async function deletePopoverTrip() {
-            if (!currentPopoverTrip) return;
+            if (!currentPopoverTrip || !supabaseClient) return;
             if (confirm('確定要永久刪除此行程嗎？')) {
                 showLoading();
                 await supabaseClient.from('trips').delete().eq('id', currentPopoverTrip.id);
@@ -915,11 +967,12 @@
         function toggleRepeatOptions() {
             const checkedBox = document.querySelector('.repeat-checkbox:checked');
             const opts = document.getElementById('repeat-options');
+            if(!opts) return;
             if(!checkedBox) {
                 opts.classList.remove('flex');
                 opts.classList.add('hidden');
             } else {
-                opts.opts.classList.remove('hidden');
+                opts.classList.remove('hidden');
                 opts.classList.add('flex');
                 toggleRepeatEndInput();
             }
@@ -932,6 +985,8 @@
             const countInput = document.getElementById('repeat-count');
             const label = document.getElementById('repeat-end-label');
             
+            if(!container || !dateInput || !countInput || !label) return;
+
             if(endType === 'forever') {
                 container.classList.add('hidden');
                 dateInput.classList.add('hidden');
@@ -959,7 +1014,7 @@
 
         document.getElementById('trip-form').addEventListener('submit', async function(e) {
             e.preventDefault();
-            if (!currentCalendarId || !currentUser) return alert('請先登入');
+            if (!currentCalendarId || !currentUser || !supabaseClient) return alert('請先登入');
             
             try {
                 showLoading();
@@ -1065,7 +1120,7 @@
         });
 
         async function deleteTrip() {
-            if (!editingTripId || !confirm('確定要永久刪除此行程嗎？')) return;
+            if (!editingTripId || !confirm('確定要永久刪除此行程嗎？') || !supabaseClient) return;
             showLoading();
             await supabaseClient.from('trips').delete().eq('id', editingTripId);
             closeTripModal();
@@ -1073,7 +1128,6 @@
         }
 
         // ==================== 節日系統 ====================
-        // 使用程式動態計算台灣國曆與農曆節日，不需要依賴外部 API，永遠不會過期。
         function getTaiwanHoliday(dateStr) {
             try {
                 const d = new Date(dateStr);
@@ -1081,12 +1135,14 @@
                 const sDay = d.getDate();
                 
                 let lMonth, lDay, jieQi = "";
-                try {
-                    const lunar = Lunar.fromDate(d);
-                    lMonth = lunar.getMonth();
-                    lDay = lunar.getDay();
-                    jieQi = lunar.getJieQi();
-                } catch(e) {}
+                if (typeof Lunar !== 'undefined') {
+                    try {
+                        const lunar = Lunar.fromDate(d);
+                        lMonth = lunar.getMonth();
+                        lDay = lunar.getDay();
+                        jieQi = lunar.getJieQi();
+                    } catch(e) {}
+                }
 
                 if (sMonth === 1 && sDay === 1) return "元旦";
                 if (sMonth === 2 && sDay === 28) return "和平紀念日";
@@ -1098,10 +1154,12 @@
                 if (lMonth && lDay) {
                     const nextDay = new Date(d);
                     nextDay.setDate(d.getDate() + 1);
-                    try {
-                        const nextLunar = Lunar.fromDate(nextDay);
-                        if (nextLunar.getMonth() === 1 && nextLunar.getDay() === 1) return "除夕";
-                    } catch(e) {}
+                    if (typeof Lunar !== 'undefined') {
+                        try {
+                            const nextLunar = Lunar.fromDate(nextDay);
+                            if (nextLunar.getMonth() === 1 && nextLunar.getDay() === 1) return "除夕";
+                        } catch(e) {}
+                    }
 
                     if (lMonth === 1 && lDay === 1) return "春節";
                     if (lMonth === 1 && lDay === 2) return "初二";
@@ -1121,6 +1179,7 @@
         
         function getShortLunar(dateStr) { 
             try {
+                if (typeof Lunar === 'undefined') return '';
                 const d = new Date(dateStr);
                 const lunar = Lunar.fromDate(d);
                 return `${lunar.getMonth()}.${lunar.getDay()}`; 
@@ -1140,6 +1199,7 @@
 
         function renderCurrentView() {
             const c = document.getElementById('calendar-content');
+            if(!c) return;
             c.innerHTML = '';
             if (currentView === 'month') renderMonthView(c);
             else if (currentView === 'week') renderWeekView(c);
@@ -1622,8 +1682,7 @@
                 await checkUserAndInitialize(); 
             } catch (err) {
                 console.error("Initialization error:", err);
-                hideLoading();
-                renderCurrentView(); 
+                showLoginButton(); 
             }
         };
     </script>
