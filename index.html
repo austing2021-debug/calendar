@@ -177,7 +177,7 @@
         </div>
     </div>
 
-    <!-- 右側面板 -->
+    <!-- 右側詳細面板 -->
     <div id="day-detail-panel" class="fixed inset-y-0 right-0 w-full md:w-[380px] bg-white shadow-2xl border-l transform translate-x-full transition-transform duration-300 z-[60] flex flex-col">
         <div class="p-5 border-b flex justify-between items-center bg-white z-10 mt-safe md:mt-0">
             <div class="font-bold text-[19px] text-[#2C2C54] flex items-center gap-3" id="detail-date-title"></div>
@@ -190,7 +190,7 @@
     </div>
     <div id="detail-overlay" onclick="window.closeDayDetail()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[55] hidden transition-opacity duration-300 cursor-pointer"></div>
 
-    <!-- 預覽資訊卡片 (Popover) -->
+    <!-- 預覽資訊卡片 -->
     <div id="event-popover" class="hidden fixed bg-white rounded-xl shadow-[0_4px_20px_rgba(0,0,0,0.15)] border border-slate-100 z-[100] w-full max-w-[320px] p-4 flex flex-col gap-3 popover-enter">
         <div class="flex justify-between items-start gap-2">
             <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -317,10 +317,10 @@
     </div>
 
     <script>
-        // ==================== 全局與核心變數 ====================
+        // ==================== 核心全域變數 ====================
         const SUPABASE_URL = 'https://qemfwpdkhbbqnxrcmuyi.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlbWZ3cGRraGJicW54cmNtdXlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNjQzNTUsImV4cCI6MjA5Nzk0MDM1NX0.e66XIq1JTjHcQRUAWkKDZKA3pFHOsRX_pLbS-yK74Gg';
-        const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+        let supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
         let currentUser = null;
         let myCalendars = [];
@@ -350,7 +350,7 @@
         const WEEKDAYS = ['週日','週一','週二','週三','週四','週五','週六'];
         const EN_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-        // ==================== 註冊全域方法 (防止任何綁定失敗) ====================
+        // ==================== 註冊全域方法 ====================
         window.showLoading = function() { 
             const el = document.getElementById('loading-overlay');
             if(el) el.classList.remove('hidden'); 
@@ -418,6 +418,23 @@
             window.renderCurrentView();
         }
 
+        window.handleSwipe = function() {
+            const diffX = touchstartX - touchendX;
+            const diffY = touchstartY - touchendY;
+
+            if (currentView === 'week') {
+                if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 40) {
+                    if (diffX > 0) window.prevPeriod(); // 左滑 -> 上週
+                    else window.nextPeriod(); // 右滑 -> 下週
+                }
+            } else if (currentView === 'month') {
+                if (Math.abs(diffY) > Math.abs(diffX) && Math.abs(diffY) > 40) {
+                    if (diffY > 0) window.prevPeriod(); // 上滑 -> 上月
+                    else window.nextPeriod(); // 下滑 -> 下月
+                }
+            }
+        }
+
         // ==================== Auth & 登入狀態 ====================
         window.signInWithGoogle = async function() {
             if (!supabaseClient) return alert('資料庫未連線，請檢查網路。');
@@ -442,6 +459,27 @@
             window.hideLoading();
         }
 
+        function showLoginState(user) {
+            document.getElementById('google-login-btn').classList.add('hidden');
+            document.getElementById('header-logged-in').classList.remove('hidden');
+            document.getElementById('header-logged-in').classList.add('flex');
+            document.getElementById('calendar-lists-container').classList.remove('hidden');
+            document.getElementById('calendar-lists-container').classList.add('flex');
+            document.getElementById('upcoming-container').classList.remove('hidden');
+            document.getElementById('upcoming-container').classList.add('flex');
+            document.getElementById('shopping-container').classList.remove('hidden');
+            document.getElementById('shopping-container').classList.add('flex');
+            document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
+            if (user.user_metadata?.avatar_url) document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
+        }
+
+        function showLoginButton() {
+            document.getElementById('google-login-btn').classList.remove('hidden');
+            document.getElementById('header-logged-in').classList.add('hidden');
+            window.hideLoading();
+            window.renderCurrentView();
+        }
+
         async function checkUserAndInitialize() {
             window.showLoading();
             try {
@@ -452,36 +490,19 @@
                 const user = session?.user;
                 if (user) {
                     currentUser = user;
-                    document.getElementById('google-login-btn').classList.add('hidden');
-                    document.getElementById('header-logged-in').classList.remove('hidden');
-                    document.getElementById('header-logged-in').classList.add('flex');
-                    document.getElementById('calendar-lists-container').classList.remove('hidden');
-                    document.getElementById('calendar-lists-container').classList.add('flex');
-                    document.getElementById('upcoming-container').classList.remove('hidden');
-                    document.getElementById('upcoming-container').classList.add('flex');
-                    document.getElementById('shopping-container').classList.remove('hidden');
-                    document.getElementById('shopping-container').classList.add('flex');
-                    document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
-                    if (user.user_metadata?.avatar_url) document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
-                    
+                    showLoginState(user);
                     await checkJoinRequest();
                     await loadCalendars();
                 } else {
-                    document.getElementById('google-login-btn').classList.remove('hidden');
-                    document.getElementById('header-logged-in').classList.add('hidden');
-                    window.hideLoading();
-                    window.renderCurrentView();
+                    showLoginButton();
                 }
             } catch (err) {
                 console.error("Auth error:", err);
-                document.getElementById('google-login-btn').classList.remove('hidden');
-                document.getElementById('header-logged-in').classList.add('hidden');
-                window.hideLoading();
-                window.renderCurrentView();
+                showLoginButton();
             }
         }
 
-        // ==================== 行事曆本管理 ====================
+        // ==================== 行事曆管理 ====================
         async function checkJoinRequest() {
             const joinId = new URLSearchParams(window.location.search).get('join');
             if (joinId && currentUser && supabaseClient) {
@@ -522,7 +543,7 @@
                         currentCalendarId = newCal.id;
                     }
                 }
-                renderCalendarListUI();
+                window.renderCalendarListUI();
                 await fetchTrips();
             } catch(e) {
                 console.error("Load calendars err", e);
@@ -552,7 +573,7 @@
                 btn.classList.toggle('text-[#EF8275]', isEditingCalendars);
                 btn.classList.toggle('text-slate-400', !isEditingCalendars);
             }
-            renderCalendarListUI();
+            window.renderCalendarListUI();
         }
 
         window.renameCalendar = async function(id, oldName) {
@@ -577,12 +598,12 @@
         window.switchCalendar = function(calId) {
             if (isEditingCalendars) return;
             currentCalendarId = calId;
-            renderCalendarListUI();
+            window.renderCalendarListUI();
             window.showLoading();
             fetchTrips();
         }
 
-        function renderCalendarListUI() {
+        window.renderCalendarListUI = function() {
             const listEl = document.getElementById('my-calendars-list');
             if(!listEl) return;
             listEl.innerHTML = myCalendars.map(cal => `
@@ -697,7 +718,7 @@
             }).join('');
         }
 
-        // ==================== 待辦清單 ====================
+        // ==================== 待買清單 ====================
         window.toggleShopping = function() {
             isShoppingExpanded = !isShoppingExpanded;
             window.renderShoppingList();
@@ -708,7 +729,7 @@
             if (item) {
                 item.checked = !item.checked;
                 window.renderShoppingList(); 
-                await saveShoppingListToDB(); 
+                await window.saveShoppingListToDB(); 
             }
         }
 
@@ -791,7 +812,7 @@
             list.appendChild(row);
         }
 
-        async function saveShoppingListToDB() {
+        window.saveShoppingListToDB = async function() {
             if (!currentCalendarId || !supabaseClient) return;
             const listString = JSON.stringify(shoppingItems);
             try {
@@ -827,349 +848,31 @@
                     checked: row.dataset.checked === 'true'
                 };
             }).filter(item => item !== null);
-            await saveShoppingListToDB(); 
+            await window.saveShoppingListToDB(); 
             window.closeShoppingModal();
         }
 
-        // ==================== Modal 與表單邏輯 ====================
-        window.handleCellClick = function(e, dateStr) {
-            if (e && e.target && e.target.closest('.event-pill')) return;
-            window.showDayDetail(dateStr);
-        }
-        
-        window.handlePopoverClick = function(e, tripId) {
-            if (e) e.stopPropagation();
-            const trip = trips.find(t => t.id == tripId);
-            if (trip) window.showEventPopover(e, trip);
-        }
-        
-        window.handleEditClickFromList = function(e, tripId) {
-            if (e) e.stopPropagation();
-            const trip = trips.find(t => t.id == tripId);
-            if (trip) window.openTripModal(trip);
-        }
-
-        window.showEventPopover = function(e, trip) {
-            if (e) e.stopPropagation();
-            currentPopoverTrip = trip;
-            const popover = document.getElementById('event-popover');
-            if(!popover) return;
-            
-            document.getElementById('popover-title').textContent = trip.title;
-            document.getElementById('popover-color').style.backgroundColor = trip.color || '#4F97E9';
-            
-            const startD = new Date(trip.startDate);
-            let sStr = '';
-            if(!isNaN(startD.getTime())) {
-                sStr = `${startD.getFullYear()}年${startD.getMonth()+1}月${startD.getDate()}日`;
-                if (trip.startTime) sStr += ` ${trip.startTime}`;
-                if (trip.endDate && trip.endDate !== trip.startDate) {
-                    const endD = new Date(trip.endDate);
-                    let eStr = '';
-                    if (startD.getFullYear() !== endD.getFullYear()) eStr += `${endD.getFullYear()}年`;
-                    if (startD.getMonth() !== endD.getMonth() || startD.getFullYear() !== endD.getFullYear()) eStr += `${endD.getMonth()+1}月`;
-                    eStr += `${endD.getDate()}日`;
-                    if (trip.endTime) eStr += ` ${trip.endTime}`;
-                    sStr += ' - ' + eStr;
-                } else if (trip.endTime) {
-                    sStr += ` - ${trip.endTime}`;
-                }
-            }
-            document.querySelector('#popover-time span').textContent = sStr;
-
-            const locEl = document.getElementById('popover-location');
-            if(trip.location) { locEl.classList.remove('hidden'); locEl.querySelector('span').textContent = trip.location; }
-            else locEl.classList.add('hidden');
-
-            const descEl = document.getElementById('popover-desc');
-            if(trip.description) { descEl.classList.remove('hidden'); descEl.querySelector('span').textContent = trip.description; }
-            else descEl.classList.add('hidden');
-
-            popover.classList.remove('hidden');
-            
-            let x = e.clientX;
-            let y = e.clientY + 15;
-            const popWidth = popover.offsetWidth || 320;
-            const popHeight = popover.offsetHeight || 180;
-            if (x + popWidth > window.innerWidth) x = window.innerWidth - popWidth - 15;
-            if (y + popHeight > window.innerHeight) y = e.clientY - popHeight - 15;
-            if (x < 10) x = 10;
-            popover.style.left = `${x}px`;
-            popover.style.top = `${y}px`;
+        // ==================== 復活節高斯演算法 ====================
+        function getEaster(year) {
+            const a = year % 19;
+            const b = Math.floor(year / 100);
+            const c = year % 100;
+            const d_calc = Math.floor(b / 4);
+            const e = b % 4;
+            const f = Math.floor((b + 8) / 25);
+            const g = Math.floor((b - f + 1) / 3);
+            const h = (19 * a + b - d_calc - g + 15) % 30;
+            const i = Math.floor(c / 4);
+            const k = c % 4;
+            const l = (32 + 2 * e + 2 * i - h - k) % 7;
+            const m = Math.floor((a + 11 * h + 22 * l) / 451);
+            const n = h + l - 7 * m + 114;
+            const month = Math.floor(n / 31);
+            const day = (n % 31) + 1;
+            return { month, day };
         }
 
-        window.closeEventPopover = function() {
-            const popover = document.getElementById('event-popover');
-            if (popover) popover.classList.add('hidden');
-            currentPopoverTrip = null;
-        }
-
-        window.editPopoverTrip = function() {
-            if (currentPopoverTrip) {
-                window.openTripModal(currentPopoverTrip);
-                window.closeEventPopover();
-            }
-        }
-
-        window.deletePopoverTrip = async function() {
-            if (!currentPopoverTrip || !supabaseClient) return;
-            if (confirm('確定要永久刪除此行程嗎？')) {
-                window.showLoading();
-                await supabaseClient.from('trips').delete().eq('id', currentPopoverTrip.id);
-                window.closeEventPopover();
-                fetchTrips();
-            }
-        }
-
-        window.openTripModalFromDetail = function() { 
-            window.openTripModal(null, selectedDate); 
-        }
-
-        window.showDayDetail = function(dateStr) {
-            selectedDate = dateStr;
-            const d = new Date(dateStr);
-            if (isNaN(d.getTime())) return; 
-            
-            const holiday = window.getHoliday(dateStr);
-            const lunarTxt = window.getShortLunar(dateStr);
-            let badgeHtml = holiday ? `<span class="bg-[#F0958B] text-white text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${holiday}</span>` : `<span class="bg-[#ffffff] text-black border border-slate-300 text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${lunarTxt}</span>`;
-            
-            const titleEl = document.getElementById('detail-date-title');
-            if(titleEl) titleEl.innerHTML = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${WEEKDAYS[d.getDay()]}) ${badgeHtml}`;
-            
-            const list = document.getElementById('detail-events-list');
-            if(!list) return;
-            
-            const dayTrips = trips.filter(t => t.startDate <= dateStr && (!t.endDate || t.endDate >= dateStr)).sort((a,b) => (a.startTime||'').localeCompare(b.startTime||''));
-            
-            if (dayTrips.length === 0) {
-                list.innerHTML = '<div class="text-center text-slate-400 mt-10 font-bold">目前無行程</div>';
-            } else {
-                list.innerHTML = dayTrips.map(t => `
-                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] hover:shadow-md transition-all hover:-translate-y-[1px]" onclick="window.handleEditClickFromList(event, '${t.id}')">
-                        <div class="w-2 h-full absolute left-0 top-0 rounded-l-2xl" style="background:${t.color||'#4F97E9'}"></div>
-                        <div class="font-bold text-[#2C2C54] text-[16px] pl-3">${t.title}</div>
-                        ${t.startTime ? `<div class="text-[13px] text-slate-500 font-medium pl-3 mt-1.5 flex items-center gap-1.5"><i class="fa-regular fa-clock"></i>${t.startTime}${t.endTime ? ' - '+t.endTime : ''}</div>` : ''}
-                    </div>
-                `).join('');
-            }
-            
-            const panel = document.getElementById('day-detail-panel');
-            const overlay = document.getElementById('detail-overlay');
-            if(panel) panel.classList.remove('translate-x-full');
-            if(overlay) overlay.classList.remove('hidden');
-        }
-
-        window.closeDayDetail = function() {
-            const panel = document.getElementById('day-detail-panel');
-            const overlay = document.getElementById('detail-overlay');
-            if(panel) panel.classList.add('translate-x-full');
-            if(overlay) overlay.classList.add('hidden');
-        }
-
-        window.openTripModal = function(trip = null, prefillDate = null) {
-            const modal = document.getElementById('trip-modal');
-            const form = document.getElementById('trip-form');
-            if(!modal || !form) return;
-            
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            form.reset();
-            
-            const saveBtn = document.getElementById('save-trip-btn');
-            const deleteBtn = document.getElementById('delete-trip-btn');
-            const modalTitle = document.getElementById('modal-title');
-            const formInputs = document.querySelectorAll('#trip-form input:not([type="checkbox"]):not([type="radio"]), #trip-form textarea, #trip-form select');
-            const repeatSection = document.getElementById('repeat-options');
-            const repeatGroup = document.getElementById('repeat-checkbox-group');
-            
-            formInputs.forEach(input => {
-                input.disabled = false;
-                input.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-            });
-            
-            if(saveBtn) saveBtn.classList.remove('hidden');
-            const cpLabel = document.getElementById('color-picker-label');
-            const cp = document.getElementById('color-picker');
-            if(cpLabel) cpLabel.classList.remove('hidden');
-            if(cp) cp.classList.remove('hidden');
-
-            const allDayBox = document.getElementById('all-day-checkbox');
-            if(allDayBox) allDayBox.checked = false;
-            
-            document.querySelectorAll('.repeat-checkbox').forEach(box => box.checked = false);
-            window.toggleRepeatOptions();
-            window.toggleAllDay();
-
-            if (trip) {
-                editingTripId = trip.id; 
-                if(repeatSection) repeatSection.classList.add('hidden'); 
-                if(repeatGroup) repeatGroup.style.display = 'none';
-
-                const sd = document.getElementById('start-date');
-                const ed = document.getElementById('end-date');
-                if(sd) sd.value = trip.startDate || '';
-                if(ed) {
-                    ed.value = trip.endDate || '';
-                    ed.min = trip.startDate || ''; 
-                }
-                
-                if (!trip.startTime && !trip.endTime && trip.startDate !== trip.endDate) {
-                    if(allDayBox) allDayBox.checked = true;
-                    window.toggleAllDay();
-                } else {
-                    const st = document.getElementById('start-time');
-                    const et = document.getElementById('end-time');
-                    if(st) st.value = trip.startTime || '';
-                    if(et) et.value = trip.endTime || '';
-                }
-                
-                if(modalTitle) modalTitle.textContent = '編輯行程'; 
-                if(saveBtn) saveBtn.textContent = '更新';
-                if(deleteBtn) deleteBtn.classList.remove('hidden');
-                
-                const titleInput = document.getElementById('trip-title');
-                const locInput = document.getElementById('location');
-                const descInput = document.getElementById('trip-desc');
-                
-                if(titleInput) titleInput.value = trip.title || '';
-                if(locInput) locInput.value = trip.location || '';
-                if(descInput) descInput.value = trip.description || '';
-                if (trip.color) { selectedColor = trip.color; }
-            } else {
-                editingTripId = null; 
-                const ret = document.getElementById('repeat-end-type');
-                if(ret) ret.value = 'forever';
-                if(repeatGroup) repeatGroup.style.display = 'flex'; 
-                window.toggleRepeatOptions();
-
-                if(modalTitle) modalTitle.textContent = '新增行程'; 
-                if(saveBtn) saveBtn.textContent = '儲存';
-                if(deleteBtn) deleteBtn.classList.add('hidden');
-                
-                const d = prefillDate || new Date().toISOString().split('T')[0];
-                const sd = document.getElementById('start-date');
-                const ed = document.getElementById('end-date');
-                if(sd) sd.value = d; 
-                if(ed) {
-                    ed.value = d;
-                    ed.min = d; 
-                }
-            }
-            initColorPicker();
-        }
-
-        window.closeTripModal = function() {
-            const modal = document.getElementById('trip-modal');
-            if(modal) {
-                modal.classList.remove('flex'); 
-                modal.classList.add('hidden');
-            }
-        }
-
-        function initColorPicker() {
-            const c = document.getElementById('color-picker'); 
-            if(!c) return;
-            c.innerHTML = '';
-            NEW_COLORS.forEach(item => {
-                const s = document.createElement('div');
-                s.className = `w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-[13px] shadow-sm cursor-pointer transition ${item.color === selectedColor ? 'ring-2 ring-offset-2 ring-[#2C2C54] scale-110' : 'hover:scale-110'}`;
-                s.style.backgroundColor = item.color; 
-                s.style.textShadow = '0px 0px 2px rgba(0,0,0,0.3)';
-                s.innerText = item.label;
-                s.onclick = () => { selectedColor = item.color; initColorPicker(); }; 
-                c.appendChild(s);
-            });
-        }
-
-        window.handleRepeatCheck = function(clickedBox) {
-            const boxes = document.querySelectorAll('.repeat-checkbox');
-            boxes.forEach(box => {
-                if (box !== clickedBox) box.checked = false;
-            });
-            window.toggleRepeatOptions();
-        }
-
-        window.toggleAllDay = function() {
-            const isAllDayBox = document.getElementById('all-day-checkbox');
-            if(!isAllDayBox) return;
-            const isAllDay = isAllDayBox.checked;
-            
-            const endDate = document.getElementById('end-date');
-            const startTime = document.getElementById('start-time');
-            const endTime = document.getElementById('end-time');
-            if(!endDate || !startTime || !endTime) return;
-            
-            if (isAllDay) {
-                endDate.value = document.getElementById('start-date').value;
-                endDate.disabled = true;
-                endDate.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-                startTime.value = '';
-                startTime.disabled = true;
-                startTime.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-                endTime.value = '';
-                endTime.disabled = true;
-                endTime.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-            } else {
-                endDate.disabled = false;
-                endDate.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-                startTime.disabled = false;
-                startTime.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-                endTime.disabled = false;
-                endTime.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
-            }
-        }
-
-        window.toggleRepeatOptions = function() {
-            const checkedBox = document.querySelector('.repeat-checkbox:checked');
-            const opts = document.getElementById('repeat-options');
-            if(!opts) return;
-            if(!checkedBox) {
-                opts.classList.remove('flex');
-                opts.classList.add('hidden');
-            } else {
-                opts.classList.remove('hidden');
-                opts.classList.add('flex');
-                window.toggleRepeatEndInput();
-            }
-        }
-
-        window.toggleRepeatEndInput = function() {
-            const endType = document.getElementById('repeat-end-type')?.value;
-            const container = document.getElementById('repeat-end-value-container');
-            const dateInput = document.getElementById('repeat-until-date');
-            const countInput = document.getElementById('repeat-count');
-            const label = document.getElementById('repeat-end-label');
-            
-            if(!container || !dateInput || !countInput || !label) return;
-
-            if(endType === 'forever') {
-                container.classList.add('hidden');
-                dateInput.classList.add('hidden');
-                countInput.classList.add('hidden');
-            } else {
-                container.classList.remove('hidden');
-                if(endType === 'until_date') {
-                    label.textContent = '結束日期';
-                    dateInput.classList.remove('hidden');
-                    countInput.classList.add('hidden');
-                } else {
-                    label.textContent = '次數';
-                    dateInput.classList.add('hidden');
-                    countInput.classList.remove('hidden');
-                }
-            }
-        }
-
-        window.deleteTrip = async function() {
-            if (!editingTripId || !confirm('確定要永久刪除此行程嗎？') || !supabaseClient) return;
-            window.showLoading();
-            await supabaseClient.from('trips').delete().eq('id', editingTripId);
-            window.closeTripModal();
-            fetchTrips();
-        }
-
-        // ==================== 節日系統 ====================
+        // ==================== 萬能節日系統 ====================
         window.getTaiwanHoliday = function(dateStr) {
             try {
                 const d = new Date(dateStr);
@@ -1187,31 +890,15 @@
                     } catch(e) {}
                 }
 
-                // 歐美浮動與特殊節日
+                // 歐美節日 (動態與固定)
                 // 感恩節 (11月第4個星期四)
                 if (sMonth === 11 && d.getDay() === 4 && sDay >= 22 && sDay <= 28) return "感恩節";
-                
                 // 復活節
-                const a = sYear % 19;
-                const b = Math.floor(sYear / 100);
-                const c = sYear % 100;
-                const d_calc = Math.floor(b / 4);
-                const e = b % 4;
-                const f = Math.floor((b + 8) / 25);
-                const g = Math.floor((b - f + 1) / 3);
-                const h = (19 * a + b - d_calc - g + 15) % 30;
-                const i = Math.floor(c / 4);
-                const k = c % 4;
-                const l = (32 + 2 * e + 2 * i - h - k) % 7;
-                const m = Math.floor((a + 11 * h + 22 * l) / 451);
-                const n = h + l - 7 * m + 114;
-                const eMonth = Math.floor(n / 31);
-                const eDay = (n % 31) + 1;
-                if (sMonth === eMonth && sDay === eDay) return "復活節";
+                const easter = getEaster(sYear);
+                if (sMonth === easter.month && sDay === easter.day) return "復活節";
 
-                // 固定國曆與西洋節日
                 if (sMonth === 1 && sDay === 1) return "元旦";
-                if (sMonth === 2 && sDay === 14) return "情人節";
+                if (sMonth === 2 && sDay === 14) return "西洋情人節";
                 if (sMonth === 2 && sDay === 28) return "和平紀念日";
                 if (sMonth === 4 && sDay === 4) return "兒童節"; 
                 if (jieQi === "清明") return "清明節";
@@ -1223,7 +910,7 @@
                 if (sMonth === 12 && sDay === 25) return "聖誕節"; 
                 if (sMonth === 12 && sDay === 31) return "跨年";
 
-                // 農曆節日 (動態推算除夕)
+                // 農曆節日
                 if (lMonth > 0 && lDay > 0) {
                     const nextDay = new Date(d);
                     nextDay.setDate(d.getDate() + 1);
@@ -1268,6 +955,7 @@
             }
         }
 
+        // ==================== 渲染引擎 ====================
         window.renderCurrentView = function() {
             const c = document.getElementById('calendar-content');
             if(!c) return;
@@ -1277,7 +965,6 @@
             else window.renderYearView(c);
         }
 
-        // ==================== 渲染：月曆視圖 ====================
         window.renderMonthView = function(container) {
             const year = currentDate.getFullYear(), month = currentDate.getMonth();
             const periodTitle = document.getElementById('period-title');
@@ -1435,7 +1122,6 @@
             }
         }
 
-        // ==================== 渲染：週曆視圖 ====================
         window.renderWeekView = function(container) {
             const year = currentDate.getFullYear(), month = currentDate.getMonth(), day = currentDate.getDate();
             const sunday = new Date(year, month, day); sunday.setDate(sunday.getDate() - sunday.getDay());
@@ -1579,7 +1265,6 @@
             }).join('');
         }
 
-        // ==================== 渲染：年曆視圖 ====================
         window.renderYearView = function(container) {
             const year = currentDate.getFullYear(); 
             const periodTitle = document.getElementById('period-title');
@@ -1604,6 +1289,355 @@
                 wrapper.appendChild(mini);
             }
             container.appendChild(wrapper);
+        }
+
+        // ==================== 右側面板 & 行程編輯 ====================
+        window.handleCellClick = function(e, dateStr) {
+            if (e && e.target && e.target.closest('.event-pill')) return;
+            window.showDayDetail(dateStr);
+        }
+
+        window.handlePopoverClick = function(e, tripId) {
+            if (e) e.stopPropagation();
+            const trip = trips.find(t => t.id == tripId);
+            if (trip) window.showEventPopover(e, trip);
+        }
+
+        window.handleEditClickFromList = function(e, tripId) {
+            if (e) e.stopPropagation();
+            const trip = trips.find(t => t.id == tripId);
+            if (trip) window.openTripModal(trip);
+        }
+
+        window.openTripModalFromDetail = function() { 
+            window.openTripModal(null, selectedDate); 
+        }
+
+        window.showDayDetail = function(dateStr) {
+            selectedDate = dateStr;
+            const d = new Date(dateStr);
+            if (isNaN(d.getTime())) return; 
+            
+            const holiday = window.getHoliday(dateStr);
+            const lunarTxt = window.getShortLunar(dateStr);
+            let badgeHtml = holiday ? `<span class="bg-[#F0958B] text-white text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${holiday}</span>` : `<span class="bg-[#ffffff] text-black border border-slate-300 text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${lunarTxt}</span>`;
+            
+            const titleEl = document.getElementById('detail-date-title');
+            if(titleEl) titleEl.innerHTML = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${WEEKDAYS[d.getDay()]}) ${badgeHtml}`;
+            
+            const list = document.getElementById('detail-events-list');
+            if(!list) return;
+            
+            const dayTrips = trips.filter(t => t.startDate <= dateStr && (!t.endDate || t.endDate >= dateStr)).sort((a,b) => (a.startTime||'').localeCompare(b.startTime||''));
+            
+            if (dayTrips.length === 0) {
+                list.innerHTML = '<div class="text-center text-slate-400 mt-10 font-bold">目前無行程</div>';
+            } else {
+                list.innerHTML = dayTrips.map(t => `
+                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] hover:shadow-md transition-all hover:-translate-y-[1px]" onclick="window.handleEditClickFromList(event, '${t.id}')">
+                        <div class="w-2 h-full absolute left-0 top-0 rounded-l-2xl" style="background:${t.color||'#4F97E9'}"></div>
+                        <div class="font-bold text-[#2C2C54] text-[16px] pl-3">${t.title}</div>
+                        ${t.startTime ? `<div class="text-[13px] text-slate-500 font-medium pl-3 mt-1.5 flex items-center gap-1.5"><i class="fa-regular fa-clock"></i>${t.startTime}${t.endTime ? ' - '+t.endTime : ''}</div>` : ''}
+                    </div>
+                `).join('');
+            }
+            
+            const panel = document.getElementById('day-detail-panel');
+            const overlay = document.getElementById('detail-overlay');
+            if(panel) panel.classList.remove('translate-x-full');
+            if(overlay) overlay.classList.remove('hidden');
+        }
+
+        window.closeDayDetail = function() {
+            const panel = document.getElementById('day-detail-panel');
+            const overlay = document.getElementById('detail-overlay');
+            if(panel) panel.classList.add('translate-x-full');
+            if(overlay) overlay.classList.add('hidden');
+        }
+
+        function formatPopoverDate(trip) {
+            const startD = new Date(trip.startDate);
+            if(isNaN(startD.getTime())) return '';
+            
+            let sStr = `${startD.getFullYear()}年${startD.getMonth()+1}月${startD.getDate()}日`;
+            if (trip.startTime) sStr += ` ${trip.startTime}`;
+            
+            if (!trip.endDate || trip.endDate === trip.startDate) {
+                if (trip.endTime) return sStr + ` - ${trip.endTime}`;
+                return sStr;
+            } else {
+                const endD = new Date(trip.endDate);
+                let eStr = '';
+                if (startD.getFullYear() !== endD.getFullYear()) {
+                    eStr += `${endD.getFullYear()}年`;
+                }
+                if (startD.getMonth() !== endD.getMonth() || startD.getFullYear() !== endD.getFullYear()) {
+                    eStr += `${endD.getMonth()+1}月`;
+                }
+                eStr += `${endD.getDate()}日`;
+                if (trip.endTime) eStr += ` ${trip.endTime}`;
+                return sStr + ' - ' + eStr;
+            }
+        }
+
+        window.showEventPopover = function(e, trip) {
+            if (e) e.stopPropagation();
+            currentPopoverTrip = trip;
+            const popover = document.getElementById('event-popover');
+            if(!popover) return;
+            
+            document.getElementById('popover-title').textContent = trip.title;
+            document.getElementById('popover-color').style.backgroundColor = trip.color || '#4F97E9';
+            document.querySelector('#popover-time span').textContent = formatPopoverDate(trip);
+
+            const locEl = document.getElementById('popover-location');
+            if(trip.location) { locEl.classList.remove('hidden'); locEl.querySelector('span').textContent = trip.location; }
+            else locEl.classList.add('hidden');
+
+            const descEl = document.getElementById('popover-desc');
+            if(trip.description) { descEl.classList.remove('hidden'); descEl.querySelector('span').textContent = trip.description; }
+            else descEl.classList.add('hidden');
+
+            popover.classList.remove('hidden');
+            
+            let x = e.clientX;
+            let y = e.clientY + 15;
+            const popWidth = popover.offsetWidth || 320;
+            const popHeight = popover.offsetHeight || 180;
+            
+            if (x + popWidth > window.innerWidth) x = window.innerWidth - popWidth - 15;
+            if (y + popHeight > window.innerHeight) y = e.clientY - popHeight - 15;
+            if (x < 10) x = 10;
+            
+            popover.style.left = `${x}px`;
+            popover.style.top = `${y}px`;
+        }
+
+        window.closeEventPopover = function() {
+            const popover = document.getElementById('event-popover');
+            if (popover) popover.classList.add('hidden');
+            currentPopoverTrip = null;
+        }
+
+        window.editPopoverTrip = function() {
+            if (currentPopoverTrip) {
+                window.openTripModal(currentPopoverTrip);
+                window.closeEventPopover();
+            }
+        }
+
+        window.deletePopoverTrip = async function() {
+            if (!currentPopoverTrip || !supabaseClient) return;
+            if (confirm('確定要永久刪除此行程嗎？')) {
+                window.showLoading();
+                await supabaseClient.from('trips').delete().eq('id', currentPopoverTrip.id);
+                window.closeEventPopover();
+                fetchTrips();
+            }
+        }
+
+        // ==================== 表單彈窗管理 ====================
+        window.openTripModal = function(trip = null, prefillDate = null) {
+            const modal = document.getElementById('trip-modal');
+            const form = document.getElementById('trip-form');
+            if(!modal || !form) return;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            form.reset();
+            
+            const saveBtn = document.getElementById('save-trip-btn');
+            const deleteBtn = document.getElementById('delete-trip-btn');
+            const modalTitle = document.getElementById('modal-title');
+            const formInputs = document.querySelectorAll('#trip-form input:not([type="checkbox"]):not([type="radio"]), #trip-form textarea, #trip-form select');
+            const repeatSection = document.getElementById('repeat-options');
+            const repeatGroup = document.getElementById('repeat-checkbox-group');
+            
+            formInputs.forEach(input => {
+                input.disabled = false;
+                input.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+            });
+            
+            if(saveBtn) saveBtn.classList.remove('hidden');
+            const cpLabel = document.getElementById('color-picker-label');
+            const cp = document.getElementById('color-picker');
+            if(cpLabel) cpLabel.classList.remove('hidden');
+            if(cp) cp.classList.remove('hidden');
+
+            const allDayBox = document.getElementById('all-day-checkbox');
+            if(allDayBox) allDayBox.checked = false;
+            
+            document.querySelectorAll('.repeat-checkbox').forEach(box => box.checked = false);
+            window.toggleRepeatOptions();
+            window.toggleAllDay();
+
+            if (trip) {
+                editingTripId = trip.id; 
+                if(repeatSection) repeatSection.classList.add('hidden'); 
+                if(repeatGroup) repeatGroup.style.display = 'none';
+
+                const sd = document.getElementById('start-date');
+                const ed = document.getElementById('end-date');
+                if(sd) sd.value = trip.startDate || '';
+                if(ed) {
+                    ed.value = trip.endDate || '';
+                    ed.min = trip.startDate || ''; 
+                }
+                
+                if (!trip.startTime && !trip.endTime && trip.startDate !== trip.endDate) {
+                    if(allDayBox) allDayBox.checked = true;
+                    window.toggleAllDay();
+                } else {
+                    const st = document.getElementById('start-time');
+                    const et = document.getElementById('end-time');
+                    if(st) st.value = trip.startTime || '';
+                    if(et) et.value = trip.endTime || '';
+                }
+                
+                if(modalTitle) modalTitle.textContent = '編輯行程'; 
+                if(saveBtn) saveBtn.textContent = '更新';
+                if(deleteBtn) deleteBtn.classList.remove('hidden');
+                
+                const titleInput = document.getElementById('trip-title');
+                const locInput = document.getElementById('location');
+                const descInput = document.getElementById('trip-desc');
+                
+                if(titleInput) titleInput.value = trip.title || '';
+                if(locInput) locInput.value = trip.location || '';
+                if(descInput) descInput.value = trip.description || '';
+                if (trip.color) { selectedColor = trip.color; }
+            } else {
+                editingTripId = null; 
+                const ret = document.getElementById('repeat-end-type');
+                if(ret) ret.value = 'forever';
+                if(repeatGroup) repeatGroup.style.display = 'flex'; 
+                window.toggleRepeatOptions();
+
+                if(modalTitle) modalTitle.textContent = '新增行程'; 
+                if(saveBtn) saveBtn.textContent = '儲存';
+                if(deleteBtn) deleteBtn.classList.add('hidden');
+                
+                const d = prefillDate || new Date().toISOString().split('T')[0];
+                const sd = document.getElementById('start-date');
+                const ed = document.getElementById('end-date');
+                if(sd) sd.value = d; 
+                if(ed) {
+                    ed.value = d;
+                    ed.min = d; 
+                }
+            }
+            initColorPicker();
+        }
+
+        window.closeTripModal = function() {
+            const modal = document.getElementById('trip-modal');
+            if(modal) {
+                modal.classList.remove('flex'); 
+                modal.classList.add('hidden');
+            }
+        }
+
+        function initColorPicker() {
+            const c = document.getElementById('color-picker'); 
+            if(!c) return;
+            c.innerHTML = '';
+            NEW_COLORS.forEach(item => {
+                const s = document.createElement('div');
+                s.className = `w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-[13px] shadow-sm cursor-pointer transition ${item.color === selectedColor ? 'ring-2 ring-offset-2 ring-[#2C2C54] scale-110' : 'hover:scale-110'}`;
+                s.style.backgroundColor = item.color; 
+                s.style.textShadow = '0px 0px 2px rgba(0,0,0,0.3)';
+                s.innerText = item.label;
+                s.onclick = () => { selectedColor = item.color; initColorPicker(); }; 
+                c.appendChild(s);
+            });
+        }
+
+        window.handleRepeatCheck = function(clickedBox) {
+            const boxes = document.querySelectorAll('.repeat-checkbox');
+            boxes.forEach(box => {
+                if (box !== clickedBox) box.checked = false;
+            });
+            window.toggleRepeatOptions();
+        }
+
+        window.toggleAllDay = function() {
+            const isAllDayBox = document.getElementById('all-day-checkbox');
+            if(!isAllDayBox) return;
+            const isAllDay = isAllDayBox.checked;
+            
+            const endDate = document.getElementById('end-date');
+            const startTime = document.getElementById('start-time');
+            const endTime = document.getElementById('end-time');
+            if(!endDate || !startTime || !endTime) return;
+            
+            if (isAllDay) {
+                endDate.value = document.getElementById('start-date').value;
+                endDate.disabled = true;
+                endDate.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+                startTime.value = '';
+                startTime.disabled = true;
+                startTime.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+                endTime.value = '';
+                endTime.disabled = true;
+                endTime.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+            } else {
+                endDate.disabled = false;
+                endDate.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+                startTime.disabled = false;
+                startTime.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+                endTime.disabled = false;
+                endTime.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+            }
+        }
+
+        window.toggleRepeatOptions = function() {
+            const checkedBox = document.querySelector('.repeat-checkbox:checked');
+            const opts = document.getElementById('repeat-options');
+            if(!opts) return;
+            
+            if(!checkedBox) {
+                opts.classList.remove('flex');
+                opts.classList.add('hidden');
+            } else {
+                opts.classList.remove('hidden');
+                opts.classList.add('flex');
+                window.toggleRepeatEndInput();
+            }
+        }
+
+        window.toggleRepeatEndInput = function() {
+            const endType = document.getElementById('repeat-end-type')?.value;
+            const container = document.getElementById('repeat-end-value-container');
+            const dateInput = document.getElementById('repeat-until-date');
+            const countInput = document.getElementById('repeat-count');
+            const label = document.getElementById('repeat-end-label');
+            
+            if(!container || !dateInput || !countInput || !label) return;
+
+            if(endType === 'forever') {
+                container.classList.add('hidden');
+                dateInput.classList.add('hidden');
+                countInput.classList.add('hidden');
+            } else {
+                container.classList.remove('hidden');
+                if(endType === 'until_date') {
+                    label.textContent = '結束日期';
+                    dateInput.classList.remove('hidden');
+                    countInput.classList.add('hidden');
+                } else {
+                    label.textContent = '次數';
+                    dateInput.classList.add('hidden');
+                    countInput.classList.remove('hidden');
+                }
+            }
+        }
+
+        window.deleteTrip = async function() {
+            if (!editingTripId || !confirm('確定要永久刪除此行程嗎？') || !supabaseClient) return;
+            window.showLoading();
+            await supabaseClient.from('trips').delete().eq('id', editingTripId);
+            window.closeTripModal();
+            fetchTrips();
         }
 
         // ==================== 表單提交監聽 ====================
