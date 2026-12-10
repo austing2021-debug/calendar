@@ -352,6 +352,27 @@
         ];
 
         const WEEKDAYS = ['週日','週一','週二','週三','週四','週五','週六'];
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+        }
+
+        function jsArg(value) {
+            return escapeHtml(JSON.stringify(String(value ?? '')));
+        }
+
+        function safeColor(value, fallback = '#4F97E9') {
+            return /^#[0-9a-fA-F]{6}$/.test(value || '') ? value : fallback;
+        }
+
+        function formatLocalDate(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
         const EN_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
         // ==================== 註冊全域方法 (防止 HTML onclick 失效) ====================
@@ -489,7 +510,7 @@
             document.getElementById('shopping-container').classList.remove('hidden');
             document.getElementById('shopping-container').classList.add('flex');
             document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
-            if (user.user_metadata?.avatar_url) document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
+            if (/^https:\/\//i.test(user.user_metadata?.avatar_url || '')) document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
         }
 
         function showLoginButton() {
@@ -524,7 +545,8 @@
         // ==================== 行事曆本 ====================
         async function checkJoinRequest() {
             const joinId = new URLSearchParams(window.location.search).get('join');
-            if (joinId && currentUser && supabaseClient) {
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(joinId || '');
+            if (joinId && isUuid && currentUser && supabaseClient && confirm('要加入這個共用行事曆嗎？')) {
                 try {
                     const { data: existing } = await supabaseClient.from('calendar_members').select('id').eq('calendar_id', joinId).eq('user_id', currentUser.id).single();
                     if (!existing) {
@@ -595,7 +617,8 @@
             window.renderCalendarListUI();
         }
 
-        window.renameCalendar = async function(id, oldName) {
+        window.renameCalendar = async function(id) {
+            const oldName = myCalendars.find(c => c.id === id)?.name || '';
             const newName = prompt("請輸入行事曆新名稱：", oldName);
             if (newName && newName !== oldName && supabaseClient) {
                 window.showLoading();
@@ -627,14 +650,14 @@
             if(!listEl) return;
             listEl.innerHTML = myCalendars.map(cal => `
                 <div class="flex items-center px-3 py-2 rounded-xl transition-colors ${cal.id === currentCalendarId ? 'bg-[#4F97E9]/10 border border-[#4F97E9]/20' : 'hover:bg-slate-50 border border-transparent'}">
-                    <div class="flex-1 flex items-center cursor-pointer min-w-0" onclick="window.switchCalendar('${cal.id}')">
+                    <div class="flex-1 flex items-center cursor-pointer min-w-0" onclick="window.switchCalendar(${jsArg(cal.id)})">
                         <div class="w-2.5 h-2.5 rounded-full flex-shrink-0 mr-3 ${cal.id === currentCalendarId ? 'bg-[#4F97E9]' : 'bg-slate-300'}"></div>
-                        <span class="truncate text-[14px] font-bold ${cal.id === currentCalendarId ? 'text-[#4F97E9]' : 'text-[#2C2C54]'}">${cal.name}</span>
+                        <span class="truncate text-[14px] font-bold ${cal.id === currentCalendarId ? 'text-[#4F97E9]' : 'text-[#2C2C54]'}">${escapeHtml(cal.name)}</span>
                     </div>
                     ${isEditingCalendars && cal.role === 'owner' ? `
                         <div class="flex items-center gap-2 text-slate-400 ml-2 flex-shrink-0">
-                            <i class="fa-solid fa-pen text-[11px] cursor-pointer hover:text-[#4F97E9]" onclick="window.renameCalendar('${cal.id}', '${cal.name}')"></i>
-                            <i class="fa-solid fa-trash text-[11px] cursor-pointer hover:text-red-500" onclick="window.deleteCalendar('${cal.id}')"></i>
+                            <i class="fa-solid fa-pen text-[11px] cursor-pointer hover:text-[#4F97E9]" onclick="window.renameCalendar(${jsArg(cal.id)})"></i>
+                            <i class="fa-solid fa-trash text-[11px] cursor-pointer hover:text-red-500" onclick="window.deleteCalendar(${jsArg(cal.id)})"></i>
                         </div>
                     ` : ''}
                 </div>
@@ -645,18 +668,27 @@
         async function fetchTrips() {
             if (!currentCalendarId || !supabaseClient) return window.hideLoading();
             try {
-                const { data } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
+                const { data, error } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
+                if (error) throw error;
                 const allRawTrips = data || [];
                 
                 const shoppingTrip = allRawTrips.find(t => t.title === '___SYSTEM_SHOPPING_LIST___');
                 if (shoppingTrip) {
-                    try { shoppingItems = JSON.parse(shoppingTrip.description); } catch(e) { shoppingItems = []; }
+                    try {
+                        const parsed = JSON.parse(shoppingTrip.description);
+                        shoppingItems = Array.isArray(parsed) ? parsed.filter(item => item && typeof item === 'object').map(item => ({
+                            id: String(item.id ?? ''),
+                            title: String(item.title ?? ''),
+                            subtext: String(item.subtext ?? ''),
+                            checked: item.checked === true
+                        })).filter(item => item.id && item.title) : [];
+                    } catch(e) { shoppingItems = []; }
                 } else {
                     shoppingItems = [];
                 }
                 
                 const normalTrips = allRawTrips.filter(t => t.title !== '___SYSTEM_SHOPPING_LIST___');
-                const todayFallback = new Date().toISOString().split('T')[0];
+                const todayFallback = formatLocalDate(new Date());
                 
                 trips = normalTrips.map(t => ({
                     id: t.id, 
@@ -667,7 +699,7 @@
                     endTime: t.end_time || null, 
                     location: t.location || '',
                     description: t.description || '', 
-                    color: t.color || '#4F97E9'
+                    color: safeColor(t.color)
                 }));
             } catch(e) {
                 console.error("Fetch trips error:", e);
@@ -696,10 +728,10 @@
             const toggleBtn = document.getElementById('upcoming-toggle-btn');
             if (!c || !countEl || !currentUser) return;
             
-            const today = new Date().toISOString().split('T')[0];
-            const nextMonth = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+            const today = formatLocalDate(new Date());
+            const nextMonth = formatLocalDate(new Date(Date.now() + 30 * 86400000));
             const allTrips = [...trips];
-            const future = allTrips.filter(t => t.startDate >= today && t.startDate <= nextMonth).sort((a,b) => a.startDate.localeCompare(b.startDate));
+            const future = allTrips.filter(t => (t.endDate || t.startDate) >= today && t.startDate <= nextMonth).sort((a,b) => a.startDate.localeCompare(b.startDate));
             
             countEl.textContent = future.length;
             
@@ -726,11 +758,11 @@
                     dateDisplay += ` ~ ${endParts[1]}/${endParts[2]}`;
                 }
                 return `
-                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg" onclick="window.handleEditClickFromList(event, '${t.id}')">
-                    <div class="w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5" style="background:${t.color||'#EF8275'}"></div>
+                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg" onclick="window.handleEditClickFromList(event, ${jsArg(t.id)})">
+                    <div class="w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5" style="background:${safeColor(t.color, '#EF8275')}"></div>
                     <div class="flex-col min-w-0 leading-tight flex">
-                        <span class="font-bold truncate text-[#2C2C54] text-[13px]">${t.title}</span>
-                        <span class="text-[11px] font-medium text-slate-400 mt-0.5">${dateDisplay} ${t.startTime || ''}</span>
+                        <span class="font-bold truncate text-[#2C2C54] text-[13px]">${escapeHtml(t.title)}</span>
+                        <span class="text-[11px] font-medium text-slate-400 mt-0.5">${dateDisplay} ${escapeHtml(t.startTime || '')}</span>
                     </div>
                 </div>
                 `;
@@ -773,13 +805,13 @@
             const limit = isShoppingExpanded ? shoppingItems.length : 3;
 
             container.innerHTML = shoppingItems.slice(0, limit).map(item => `
-                <div class="flex items-start gap-3 py-2 cursor-pointer hover:bg-slate-50 rounded-lg px-2 transition border-b border-slate-100 last:border-0" onclick="window.toggleShoppingItemStatus('${item.id}')">
+                <div class="flex items-start gap-3 py-2 cursor-pointer hover:bg-slate-50 rounded-lg px-2 transition border-b border-slate-100 last:border-0" onclick="window.toggleShoppingItemStatus(${jsArg(item.id)})">
                     <div class="w-4 h-4 rounded-full border ${item.checked ? 'bg-[#4F97E9] border-[#4F97E9]' : 'border-slate-300'} flex items-center justify-center flex-shrink-0 mt-[2px] transition-colors">
                         ${item.checked ? '<i class="fa-solid fa-check text-white text-[9px]"></i>' : ''}
                     </div>
                     <div class="flex-col min-w-0 leading-tight flex w-full">
-                        <span class="text-[13px] font-bold ${item.checked ? 'text-slate-400 line-through' : 'text-[#2C2C54]'} truncate">${item.title}</span>
-                        ${item.subtext ? `<span class="text-[11px] text-slate-400 mt-0.5 truncate ${item.checked ? 'line-through' : ''}">${item.subtext}</span>` : ''}
+                        <span class="text-[13px] font-bold ${item.checked ? 'text-slate-400 line-through' : 'text-[#2C2C54]'} truncate">${escapeHtml(item.title)}</span>
+                        ${item.subtext ? `<span class="text-[11px] text-slate-400 mt-0.5 truncate ${item.checked ? 'line-through' : ''}">${escapeHtml(item.subtext)}</span>` : ''}
                     </div>
                 </div>
             `).join('');
@@ -823,11 +855,13 @@
             
             row.innerHTML = `
                 <div class="flex-1 space-y-2 w-full min-w-0">
-                    <input type="text" placeholder="項目名稱 (例如：回覆郵件)" class="item-title w-full px-3 py-2 bg-slate-50 border-transparent focus:border-[#4F97E9] focus:bg-white rounded-lg text-sm transition outline-none font-bold text-[#2C2C54]" value="${title}">
-                    <input type="text" placeholder="備註 (選填，例如：12月中繳交)" class="item-subtext w-full px-3 py-1.5 bg-slate-50 border-transparent focus:border-[#4F97E9] focus:bg-white rounded-lg text-xs text-slate-500 transition outline-none" value="${subtext}">
+                    <input type="text" placeholder="項目名稱 (例如：回覆郵件)" class="item-title w-full px-3 py-2 bg-slate-50 border-transparent focus:border-[#4F97E9] focus:bg-white rounded-lg text-sm transition outline-none font-bold text-[#2C2C54]">
+                    <input type="text" placeholder="備註 (選填，例如：12月中繳交)" class="item-subtext w-full px-3 py-1.5 bg-slate-50 border-transparent focus:border-[#4F97E9] focus:bg-white rounded-lg text-xs text-slate-500 transition outline-none">
                 </div>
                 <button type="button" class="text-slate-300 hover:text-red-500 p-2 transition flex-shrink-0 cursor-pointer" onclick="this.closest('.shopping-item-row').remove()"><i class="fa-solid fa-trash-can"></i></button>
             `;
+            row.querySelector('.item-title').value = title;
+            row.querySelector('.item-subtext').value = subtext;
             list.appendChild(row);
         }
 
@@ -842,8 +876,8 @@
                     const dbData = {
                         calendar_id: currentCalendarId,
                         title: '___SYSTEM_SHOPPING_LIST___',
-                        start_date: new Date().toISOString().split('T')[0],
-                        end_date: new Date().toISOString().split('T')[0],
+                        start_date: formatLocalDate(new Date()),
+                        end_date: formatLocalDate(new Date()),
                         description: listString,
                         color: '#FFFFFF',
                         created_by: currentUser.id
@@ -1016,7 +1050,7 @@
             const firstDay = new Date(year, month, 1).getDay();
             const daysInMonth = new Date(year, month + 1, 0).getDate();
             const daysInPrev = new Date(year, month, 0).getDate();
-            const todayStr = new Date().toISOString().split('T')[0];
+            const todayStr = formatLocalDate(new Date());
 
             const calendarDays = [];
             for (let i = 0; i < 42; i++) {
@@ -1088,7 +1122,7 @@
 
                     const holiday = window.getHoliday(dayData.dateStr);
                     const lunarTxt = window.getShortLunar(dayData.dateStr);
-                    let badgeHtml = holiday ? `<span class="holiday-badge">${holiday}</span>` : `<span class="lunar-badge">${lunarTxt}</span>`;
+                    let badgeHtml = holiday ? `<span class="holiday-badge">${escapeHtml(holiday)}</span>` : `<span class="lunar-badge">${escapeHtml(lunarTxt)}</span>`;
                     const dateTextColorClass = isWeekend ? 'text-[#FF4C4C] font-black' : 'text-[#2C2C54] font-bold';
 
                     cell.innerHTML = `
@@ -1122,7 +1156,7 @@
                             else if (isEnd) { w = 'calc(100% - 4px)'; ml = '0px'; } 
                             else { w = 'calc(100% + 1px)'; ml = '0px'; }
 
-                            p.style.cssText = `background-color: ${evt.color || '#4F97E9'}; color: #fff; height: 20px; line-height: 20px; font-size: 11px; ${borderRadius} width: ${w}; margin-left: ${ml}; padding-left: 6px; padding-right: 6px; position: relative; cursor: pointer; margin-bottom: 2px; box-sizing: border-box; transition: all 0.2s ease; pointer-events: auto;`;
+                            p.style.cssText = `background-color: ${safeColor(evt.color)}; color: #fff; height: 20px; line-height: 20px; font-size: 11px; ${borderRadius} width: ${w}; margin-left: ${ml}; padding-left: 6px; padding-right: 6px; position: relative; cursor: pointer; margin-bottom: 2px; box-sizing: border-box; transition: all 0.2s ease; pointer-events: auto;`;
                             if (!isEnd && !isStart && !isWeekend) p.style.zIndex = '11';
                             
                             p.className = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:-translate-y-px transition-all event-pill';
@@ -1132,9 +1166,9 @@
                             p.onclick = e => { window.handlePopoverClick(e, evt.id); };
                             
                             if (isStart) {
-                                p.innerHTML = `<span class="truncate w-full block font-bold text-left drop-shadow-sm pointer-events-none">${evt.title}</span>`;
+                                p.innerHTML = `<span class="truncate w-full block font-bold text-left drop-shadow-sm pointer-events-none">${escapeHtml(evt.title)}</span>`;
                             } else {
-                                p.innerHTML = `<span class="truncate w-full block opacity-0 text-left pointer-events-none">${evt.title}</span>`;
+                                p.innerHTML = `<span class="truncate w-full block opacity-0 text-left pointer-events-none">${escapeHtml(evt.title)}</span>`;
                             }
 
                             wrap.appendChild(p);
@@ -1161,7 +1195,7 @@
             const dates = [];
             for (let i = 0; i < 7; i++) {
                 const d = new Date(sunday); d.setDate(d.getDate() + i);
-                dates.push(d.toISOString().split('T')[0]);
+                dates.push(formatLocalDate(d));
             }
             
             const startParts = dates[0].slice(5).split('-');
@@ -1184,7 +1218,7 @@
                     <div class="flex flex-col items-center justify-center py-2 border-r border-[#E8E3FF]">
                         <span class="text-[9px] md:text-xs text-slate-500 font-bold">${WEEKDAYS[idx]}</span>
                         <span class="text-base md:text-xl ${dayColor} mt-1">${dayNum}</span>
-                        <span class="text-[8px] md:text-[10px] font-bold text-slate-400 mt-1">${lunarTxt}</span>
+                        <span class="text-[8px] md:text-[10px] font-bold text-slate-400 mt-1">${escapeHtml(lunarTxt)}</span>
                     </div>
                 `;
             });
@@ -1237,13 +1271,13 @@
                         const margin = isEnd ? '0 1px' : '0 0 0 1px';
                         const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all event-pill';
 
-                        dayPills += `<div data-trip-id="${evt.id}" onmouseenter="window.highlightTrip('${evt.id}')" onmouseleave="window.unhighlightTrip('${evt.id}')" onclick="window.handlePopoverClick(event, '${evt.id}')" class="text-[9px] md:text-[11px] px-1.5 font-bold cursor-pointer truncate mb-[2px] transition-all duration-200 ${hoverEffect}" style="background:${evt.color||'#EF8275'}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? evt.title : '<span class="opacity-0 pointer-events-none">'+evt.title+'</span>'}</div>`;
+                        dayPills += `<div data-trip-id="${escapeHtml(evt.id)}" onmouseenter="window.highlightTrip(${jsArg(evt.id)})" onmouseleave="window.unhighlightTrip(${jsArg(evt.id)})" onclick="window.handlePopoverClick(event, ${jsArg(evt.id)})" class="text-[9px] md:text-[11px] px-1.5 font-bold cursor-pointer truncate mb-[2px] transition-all duration-200 ${hoverEffect}" style="background:${safeColor(evt.color, '#EF8275')}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? escapeHtml(evt.title) : '<span class="opacity-0 pointer-events-none">'+escapeHtml(evt.title)+'</span>'}</div>`;
                     } else {
                         dayPills += `<div style="height:18px; margin-bottom:2px; pointer-events:none;"></div>`;
                     }
                 }
                 const holiday = window.getHoliday(dateStr);
-                if(holiday) dayPills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-[2px] truncate mx-1">${holiday}</div>` + dayPills;
+                if(holiday) dayPills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-[2px] truncate mx-1">${escapeHtml(holiday)}</div>` + dayPills;
 
                 allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="window.handleCellClick(event, '${dateStr}')">${dayPills}</div>`;
             });
@@ -1290,10 +1324,10 @@
                 const top = h * 60 + m;
                 const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all event-pill';
                 return `
-                    <div data-trip-id="${t.id}" onmouseenter="window.highlightTrip('${t.id}')" onmouseleave="window.unhighlightTrip('${t.id}')" onclick="window.handlePopoverClick(event, '${t.id}')" 
+                    <div data-trip-id="${escapeHtml(t.id)}" onmouseenter="window.highlightTrip(${jsArg(t.id)})" onmouseleave="window.unhighlightTrip(${jsArg(t.id)})" onclick="window.handlePopoverClick(event, ${jsArg(t.id)})" 
                          class="absolute left-0.5 right-0.5 md:left-1 md:right-1 rounded p-0.5 md:p-1.5 text-white text-[8px] md:text-[11px] font-bold leading-tight cursor-pointer overflow-hidden transition-all duration-200 ${hoverEffect}" 
-                         style="top: ${top}px; height: 50px; background: ${t.color||'#4F97E9'}; z-index: 15;">
-                        ${t.title}<br><span class="opacity-80">${t.startTime}</span>
+                         style="top: ${top}px; height: 50px; background: ${safeColor(t.color)}; z-index: 15;">
+                        ${escapeHtml(t.title)}<br><span class="opacity-80">${escapeHtml(t.startTime)}</span>
                     </div>
                 `;
             }).join('');
@@ -1355,7 +1389,7 @@
             
             const holiday = window.getHoliday(dateStr);
             const lunarTxt = window.getShortLunar(dateStr);
-            let badgeHtml = holiday ? `<span class="bg-[#F0958B] text-white text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${holiday}</span>` : `<span class="bg-[#ffffff] text-black border border-slate-300 text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${lunarTxt}</span>`;
+            let badgeHtml = holiday ? `<span class="bg-[#F0958B] text-white text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${escapeHtml(holiday)}</span>` : `<span class="bg-[#ffffff] text-black border border-slate-300 text-[11px] px-2 py-0.5 rounded-lg font-semibold tracking-wide">${escapeHtml(lunarTxt)}</span>`;
             
             const titleEl = document.getElementById('detail-date-title');
             if(titleEl) titleEl.innerHTML = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${WEEKDAYS[d.getDay()]}) ${badgeHtml}`;
@@ -1369,10 +1403,10 @@
                 list.innerHTML = '<div class="text-center text-slate-400 mt-10 font-bold">目前無行程</div>';
             } else {
                 list.innerHTML = dayTrips.map(t => `
-                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] hover:shadow-md transition-all hover:-translate-y-[1px]" onclick="window.handleEditClickFromList(event, '${t.id}')">
-                        <div class="w-2 h-full absolute left-0 top-0 rounded-l-2xl" style="background:${t.color||'#4F97E9'}"></div>
-                        <div class="font-bold text-[#2C2C54] text-[16px] pl-3">${t.title}</div>
-                        ${t.startTime ? `<div class="text-[13px] text-slate-500 font-medium pl-3 mt-1.5 flex items-center gap-1.5"><i class="fa-regular fa-clock"></i>${t.startTime}${t.endTime ? ' - '+t.endTime : ''}</div>` : ''}
+                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] hover:shadow-md transition-all hover:-translate-y-[1px]" onclick="window.handleEditClickFromList(event, ${jsArg(t.id)})">
+                        <div class="w-2 h-full absolute left-0 top-0 rounded-l-2xl" style="background:${safeColor(t.color)}"></div>
+                        <div class="font-bold text-[#2C2C54] text-[16px] pl-3">${escapeHtml(t.title)}</div>
+                        ${t.startTime ? `<div class="text-[13px] text-slate-500 font-medium pl-3 mt-1.5 flex items-center gap-1.5"><i class="fa-regular fa-clock"></i>${escapeHtml(t.startTime)}${t.endTime ? ' - '+escapeHtml(t.endTime) : ''}</div>` : ''}
                     </div>
                 `).join('');
             }
@@ -1397,7 +1431,7 @@
             if(!popover) return;
             
             document.getElementById('popover-title').textContent = trip.title;
-            document.getElementById('popover-color').style.backgroundColor = trip.color || '#4F97E9';
+            document.getElementById('popover-color').style.backgroundColor = safeColor(trip.color);
 
             const startD = new Date(trip.startDate);
             let sStr = '';
@@ -1512,7 +1546,7 @@
                     ed.min = trip.startDate || ''; 
                 }
                 
-                if (!trip.startTime && !trip.endTime && trip.startDate !== trip.endDate) {
+                if (!trip.startTime && !trip.endTime) {
                     if(allDayBox) allDayBox.checked = true;
                     window.toggleAllDay();
                 } else {
@@ -1545,7 +1579,7 @@
                 if(saveBtn) saveBtn.textContent = '儲存';
                 if(deleteBtn) deleteBtn.classList.add('hidden');
                 
-                const d = prefillDate || new Date().toISOString().split('T')[0];
+                const d = prefillDate || formatLocalDate(new Date());
                 const sd = document.getElementById('start-date');
                 const ed = document.getElementById('end-date');
                 if(sd) sd.value = d; 
@@ -1599,9 +1633,8 @@
             if(!endDate || !startTime || !endTime) return;
             
             if (isAllDay) {
-                endDate.value = document.getElementById('start-date').value;
-                endDate.disabled = true;
-                endDate.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+                endDate.disabled = false;
+                endDate.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
                 startTime.value = '';
                 startTime.disabled = true;
                 startTime.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
@@ -1687,6 +1720,10 @@
                         window.showLoading();
                         const startDateVal = document.getElementById('start-date').value;
                         const endDateVal = document.getElementById('end-date').value || startDateVal;
+                        if (!startDateVal || endDateVal < startDateVal) throw new Error('結束日期不可早於開始日期');
+                        const startTimeVal = document.getElementById('start-time').value;
+                        const endTimeVal = document.getElementById('end-time').value;
+                        if (startDateVal === endDateVal && startTimeVal && endTimeVal && endTimeVal <= startTimeVal) throw new Error('結束時間必須晚於開始時間');
                         
                         const checkedRepeat = document.querySelector('.repeat-checkbox:checked');
                         const repeatType = checkedRepeat ? checkedRepeat.value : 'none';
@@ -1724,7 +1761,7 @@
                                 let tripsToInsert = [];
                                 
                                 if (endType === 'count') {
-                                    maxCount = parseInt(document.getElementById('repeat-count').value) || 1;
+                                    maxCount = Math.min(Math.max(parseInt(document.getElementById('repeat-count').value) || 1, 1), 365);
                                 } else if (endType === 'forever') {
                                     if (repeatType === 'daily') maxCount = 365; 
                                     if (repeatType === 'weekly') maxCount = 156; 
@@ -1749,12 +1786,15 @@
                                     } else if (repeatType === 'weekly') {
                                         currentStart.setDate(currentStart.getDate() + 7);
                                         currentEnd.setDate(currentEnd.getDate() + 7);
-                                    } else if (repeatType === 'monthly') {
-                                        currentStart.setMonth(currentStart.getMonth() + 1);
-                                        currentEnd.setMonth(currentEnd.getMonth() + 1);
-                                    } else if (repeatType === 'yearly') {
-                                        currentStart.setFullYear(currentStart.getFullYear() + 1);
-                                        currentEnd.setFullYear(currentEnd.getFullYear() + 1);
+                                    } else if (repeatType === 'monthly' || repeatType === 'yearly') {
+                                        const monthsToAdd = repeatType === 'monthly' ? 1 : 12;
+                                        [currentStart, currentEnd].forEach(dateObj => {
+                                            const originalDay = dateObj.getDate();
+                                            dateObj.setDate(1);
+                                            dateObj.setMonth(dateObj.getMonth() + monthsToAdd);
+                                            const lastDay = new Date(dateObj.getFullYear(), dateObj.getMonth() + 1, 0).getDate();
+                                            dateObj.setDate(Math.min(originalDay, lastDay));
+                                        });
                                     }
                                     count++;
                                 }
@@ -1781,13 +1821,8 @@
                         endInput.min = e.target.value; 
                     }
                     
-                    const allDayBox = document.getElementById('all-day-checkbox');
-                    if (allDayBox && allDayBox.checked) {
+                    if (endInput.value && endInput.value < e.target.value) {
                         endInput.value = e.target.value;
-                    } else {
-                        if (endInput.value && endInput.value < e.target.value) {
-                            endInput.value = e.target.value;
-                        }
                     }
                 });
             }
