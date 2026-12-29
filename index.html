@@ -5,15 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>我的行事曆</title>
     
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: https://www.gstatic.com https://*.googleusercontent.com https://googleusercontent.com; font-src 'self' data: https://cdnjs.cloudflare.com; connect-src 'self' https://sprrurptghjkxvwstukn.supabase.co wss://sprrurptghjkxvwstukn.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="我的行事曆">
 
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/lunar-javascript/lunar.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.9/lunar.min.js"></script>
     
     <style>
         body { font-family: 'Noto Sans TC', system-ui, sans-serif; background: #FFFCF2; overflow: hidden; }
@@ -322,7 +324,74 @@
         // ==================== 全域變數與資料庫引擎 ====================
         const SUPABASE_URL = 'https://sprrurptghjkxvwstukn.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwcnJ1cnB0Z2hqa3h2d3N0dWtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg5NjcyOTMsImV4cCI6MjA4NDU0MzI5M30.IoOY-gdM7qXPEm3DildpEOq_e3jpTfQLa19X7G6iImw';
-        let supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+        let supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}) : null;
+        const SHOPPING_TITLE = '___SYSTEM_SHOPPING_LIST___';
+        const INVITE_CACHE = 'calendar_pending_invite_v2';
+        let pendingInvite = null;
+        let fetchSequence = 0;
+        let shoppingVersion = 0;
+        let shoppingModalContext = null;
+        let shoppingBusy = false;
+        let tripBusy = false;
+        let tripModalCalendar = null;
+
+        // Capture invitation BEFORE OAuth. Fragment is never sent to CDN servers.
+        function captureInvite() {
+            const hash = new URLSearchParams(window.location.hash.slice(1));
+            const provided = hash.get('invite');
+            if (provided) {
+                if (/^[a-f0-9]{64}$/.test(provided)) {
+                    pendingInvite = provided;
+                    try { sessionStorage.setItem(INVITE_CACHE, provided); } catch (_) {}
+                }
+                // Do not erase genuine Supabase OAuth hash (access_token).
+                history.replaceState(null, '', location.pathname + location.search);
+            }
+            if (!pendingInvite) {
+                try {
+                    const saved = sessionStorage.getItem(INVITE_CACHE);
+                    if (/^[a-f0-9]{64}$/.test(saved || '')) pendingInvite=saved;
+                } catch (_) {}
+            }
+        }
+        function clearInvite() {
+            pendingInvite=null;
+            try { sessionStorage.removeItem(INVITE_CACHE); } catch (_) {}
+        }
+        captureInvite();
+
+        function checked(response) {
+            if (!response || response.error) throw response?.error || new Error('資料庫未回應');
+            return response.data;
+        }
+        function mutationRow(response) {
+            const row=checked(response);
+            if (!row || (Array.isArray(row) && row.length===0)) throw new Error('找不到資料或沒有修改權限');
+            return row;
+        }
+        function errorMessage(e) {
+            if (e?.code==='40001' || String(e?.message || '').includes('shopping_conflict')) return '清單已被其他裝置更新，請重新開啟後再修改。';
+            if (e?.code==='42501') return '沒有操作權限，請確認目前登入帳號。';
+            if (String(e?.message || '').includes('invalid_or_expired_invite')) return '邀請連結無效、已使用、撤銷或逾期。';
+            return String(e?.message || '請稍後重試');
+        }
+        function fail(action,e) {
+            console.error(action, e?.code || '', e?.message || '');
+            alert(action+'：'+errorMessage(e));
+        }
+        function recurrenceAt(origin, repeat, index) {
+            const d=new Date(origin+'T00:00:00');
+            if (repeat==='daily' || repeat==='weekly') {
+                d.setDate(d.getDate()+index*(repeat==='weekly'?7:1));
+            } else if (repeat==='monthly' || repeat==='yearly') {
+                const day=d.getDate();
+                d.setDate(1);
+                d.setMonth(d.getMonth()+index*(repeat==='yearly'?12:1));
+                d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));
+            }
+            return formatLocalDate(d);
+        }
+
 
         let currentUser = null;
         let myCalendars = [];
@@ -359,8 +428,14 @@
             }[ch]));
         }
 
-        function jsArg(value) {
-            return escapeHtml(JSON.stringify(String(value ?? '')));
+        function safeAvatarUrl(value) {
+            try {
+                const u=new URL(String(value || ''));
+                if(u.protocol!=='https:' || u.username || u.password || u.port) return '';
+                const host=u.hostname.toLowerCase();
+                if(host!=='googleusercontent.com' && !host.endsWith('.googleusercontent.com')) return '';
+                return u.href;
+            } catch(_) {return '';}
         }
 
         function safeColor(value, fallback = '#4F97E9') {
@@ -404,13 +479,13 @@
         }
 
         window.highlightTrip = function(id) {
-            document.querySelectorAll(`[data-trip-id="${id}"]`).forEach(el => {
+            Array.from(document.querySelectorAll('[data-trip-id]')).filter(el=>el.dataset.tripId===String(id)).forEach(el => {
                 el.classList.add('trip-hover-active');
             });
         }
 
         window.unhighlightTrip = function(id) {
-            document.querySelectorAll(`[data-trip-id="${id}"]`).forEach(el => {
+            Array.from(document.querySelectorAll('[data-trip-id]')).filter(el=>el.dataset.tripId===String(id)).forEach(el => {
                 el.classList.remove('trip-hover-active');
             });
         }
@@ -488,8 +563,10 @@
         }
 
         window.signOut = async function() { 
-            if(supabaseClient) await supabaseClient.auth.signOut(); 
-            location.reload(); 
+            try {
+                if(supabaseClient) checked(await supabaseClient.auth.signOut());
+                clearInvite(); location.reload();
+            } catch(e) { fail('登出失敗',e); } 
         }
 
         window.refreshData = async function() {
@@ -510,7 +587,9 @@
             document.getElementById('shopping-container').classList.remove('hidden');
             document.getElementById('shopping-container').classList.add('flex');
             document.getElementById('header-name').textContent = user.user_metadata?.full_name || user.email;
-            if (/^https:\/\//i.test(user.user_metadata?.avatar_url || '')) document.getElementById('header-avatar').src = user.user_metadata.avatar_url;
+            const avatar=document.getElementById('header-avatar');
+            const avatarUrl=safeAvatarUrl(user.user_metadata?.avatar_url);
+            if(avatarUrl) avatar.src=avatarUrl; else avatar.removeAttribute('src');
         }
 
         function showLoginButton() {
@@ -542,70 +621,102 @@
             }
         }
 
+        if (supabaseClient) {
+            supabaseClient.auth.onAuthStateChange((event)=>{
+                if(event==='SIGNED_OUT' && currentUser) {
+                    currentUser=null;myCalendars=[];trips=[];shoppingItems=[];currentCalendarId=null;
+                    clearInvite();
+                    setTimeout(()=>location.reload(),0);
+                }
+            });
+        }
         // ==================== 行事曆本 ====================
         async function checkJoinRequest() {
-            const joinId = new URLSearchParams(window.location.search).get('join');
-            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(joinId || '');
-            if (joinId && isUuid && currentUser && supabaseClient && confirm('要加入這個共用行事曆嗎？')) {
-                try {
-                    const { data: existing } = await supabaseClient.from('calendar_members').select('id').eq('calendar_id', joinId).eq('user_id', currentUser.id).single();
-                    if (!existing) {
-                        await supabaseClient.from('calendar_members').insert({ calendar_id: joinId, user_id: currentUser.id, role: 'member' });
-                        alert('成功加入共用行事曆！');
-                    }
-                    currentCalendarId = joinId;
-                } catch(e) {}
-                window.history.replaceState({}, document.title, window.location.pathname);
+            const oldLink=new URLSearchParams(location.search).get('join');
+            if (oldLink) {
+                const u=new URL(location.href);u.searchParams.delete('join');
+                history.replaceState(null,'',u.pathname+u.search+u.hash);
+                alert('舊式永久共用連結已停用，請向行事曆擁有者取得新邀請。');
+            }
+            if (!pendingInvite || !currentUser || !supabaseClient) return;
+            if (!confirm('要使用這個一次性邀請加入共用行事曆嗎？')) { clearInvite(); return; }
+            try {
+                currentCalendarId=mutationRow(await supabaseClient.rpc('calendar_invite_redeem',{p_token:pendingInvite}));
+                clearInvite();
+                alert('已加入共用行事曆！');
+            } catch(e) {
+                if (String(e?.message || '').includes('invalid_or_expired_invite')) clearInvite();
+                fail('無法加入行事曆',e);
             }
         }
 
         window.generateShareLink = async function() {
-            if (!currentCalendarId) return alert('請先選擇一個行事曆！');
-            const link = `${window.location.origin}${window.location.pathname}?join=${currentCalendarId}`;
-            try { await navigator.clipboard.writeText(link); alert('🎉 共用連結已複製！傳送給朋友即可邀請他們加入。');
-            } catch (err) { prompt('請手動複製以下連結分享：', link); }
-        }
+            const cal=myCalendars.find(c=>c.id===currentCalendarId);
+            if (!cal || cal.role!=='owner') return alert('只有行事曆擁有者可以新增邀請。');
+            try {
+                const token=mutationRow(await supabaseClient.rpc('calendar_invite_create',{p_calendar:cal.id}));
+                if (!/^[a-f0-9]{64}$/.test(token)) throw new Error('邀請格式錯誤');
+                const link=location.origin+location.pathname+'#invite='+token;
+                try { await navigator.clipboard.writeText(link); alert('共用邀請已複製，24 小時內可使用一次；請只分享給信任的人。對方須有已核准的 Google 帳號。'); }
+                catch(_) { prompt('請複製一次性邀請（24 小時有效）：',link); }
+            } catch(e) { fail('建立邀請失敗',e); }
+        };
+
+        window.manageCalendarMembers = async function(id) {
+            const cal=myCalendars.find(c=>c.id===id);
+            if (!cal || cal.role!=='owner') return alert('沒有管理權限');
+            try {
+                const members=checked(await supabaseClient.rpc('calendar_members_manage',{p_calendar:id}));
+                const removable=members.filter(m=>m.role==='member');
+                const menu=members.map(m=>(m.role==='owner'?'擁有者：':'成員：')+m.display_name).join('\n')+
+                    '\n\n1. 撤銷所有尚未使用的邀請'+removable.map((m,i)=>'\n'+(i+2)+'. 移除 '+m.display_name).join('');
+                const answer=prompt(menu+'\n\n輸入要操作的編號，取消即不變更。');
+                if (answer===null || !/^\d+$/.test(answer)) return;
+                const n=Number(answer);
+                if(n===1 && confirm('撤銷全部未使用邀請？')) {
+                    checked(await supabaseClient.rpc('calendar_invites_revoke',{p_calendar:id})); alert('已撤銷未使用邀請');
+                } else if(n>=2 && removable[n-2] && confirm('確定移除這位共用成員？')) {
+                    mutationRow(await supabaseClient.rpc('calendar_member_remove',{p_calendar:id,p_member:removable[n-2].user_id})); alert('成員及未使用邀請已移除');
+                }
+            } catch(e) { fail('管理成員失敗',e); }
+        };
+        window.leaveCalendar = async function(id) {
+            if (!confirm('離開共用行事曆？日後須重新取得邀請。')) return;
+            window.showLoading();
+            try {
+                mutationRow(await supabaseClient.rpc('calendar_member_leave',{p_calendar:id}));
+                await loadCalendars();
+            } catch(e) { fail('離開失敗',e); } finally { window.hideLoading(); }
+        };
 
         async function loadCalendars() {
             if (!currentUser || !supabaseClient) return;
             try {
-                const { data } = await supabaseClient.from('calendar_members').select('calendar_id, role, calendars(id, name)').eq('user_id', currentUser.id).order('created_at', { ascending: true });
-                if (data && data.length > 0) {
-                    myCalendars = data.map(d => ({ ...(d.calendars || {}), role: d.role })).filter(c => c.id);
-                    if (myCalendars.length > 0) {
-                        if (!currentCalendarId || !myCalendars.find(c => c.id === currentCalendarId)) currentCalendarId = myCalendars[0].id;
-                    }
-                } 
-                if (myCalendars.length === 0) {
-                    const { data: newCal } = await supabaseClient.from('calendars').insert({ name: '我的預設行事曆', created_by: currentUser.id }).select().single();
-                    if (newCal) {
-                        await supabaseClient.from('calendar_members').insert({ calendar_id: newCal.id, user_id: currentUser.id, role: 'owner' });
-                        myCalendars = [{...newCal, role: 'owner'}];
-                        currentCalendarId = newCal.id;
-                    }
+                const data=checked(await supabaseClient.from('calendar_members').select('calendar_id, role, calendars(id, name)').eq('user_id',currentUser.id).order('created_at',{ascending:true}));
+                myCalendars=(data || []).map(d=>({...(d.calendars || {}),role:d.role})).filter(c=>c.id);
+                if (!myCalendars.length) {
+                    const id=mutationRow(await supabaseClient.rpc('calendar_create_secure',{p_name:'我的預設行事曆'}));
+                    myCalendars=[{id,name:'我的預設行事曆',role:'owner'}];
                 }
+                if (!myCalendars.find(c=>c.id===currentCalendarId)) currentCalendarId=myCalendars[0].id;
                 window.renderCalendarListUI();
                 await fetchTrips();
             } catch(e) {
-                console.error("Load calendars err", e);
+                // Never fabricate a new calendar after a failed query.
+                fail('無法載入行事曆',e);
                 window.hideLoading();
             }
         }
 
         window.createNewCalendar = async function() {
-            const name = prompt("請輸入新行事曆名稱：");
-            if (!name || !supabaseClient) return;
+            const name=prompt('請輸入新行事曆名稱：');
+            if (!name || !supabaseClient || !currentUser) return;
             window.showLoading();
             try {
-                const { data: newCal } = await supabaseClient.from('calendars').insert({ name: name, created_by: currentUser.id }).select().single();
-                if (newCal) {
-                    await supabaseClient.from('calendar_members').insert({ calendar_id: newCal.id, user_id: currentUser.id, role: 'owner' });
-                    currentCalendarId = newCal.id;
-                    await loadCalendars();
-                }
-            } catch(e) {}
-            window.hideLoading();
-        }
+                currentCalendarId=mutationRow(await supabaseClient.rpc('calendar_create_secure',{p_name:name.trim()}));
+                await loadCalendars();
+            } catch(e) { fail('建立行事曆失敗',e); } finally { window.hideLoading(); }
+        };
 
         window.toggleEditCalendars = function() {
             isEditingCalendars = !isEditingCalendars;
@@ -618,48 +729,56 @@
         }
 
         window.renameCalendar = async function(id) {
-            const oldName = myCalendars.find(c => c.id === id)?.name || '';
-            const newName = prompt("請輸入行事曆新名稱：", oldName);
-            if (newName && newName !== oldName && supabaseClient) {
-                window.showLoading();
-                await supabaseClient.from('calendars').update({ name: newName }).eq('id', id);
+            const cal=myCalendars.find(c=>c.id===id && c.role==='owner');
+            if (!cal) return alert('沒有操作權限');
+            const newName=prompt('請輸入行事曆新名稱：',cal.name);
+            if (!newName || newName.trim()===cal.name) return;
+            if (newName.trim().length>120) return alert('名稱最多 120 字');
+            window.showLoading();
+            try {
+                mutationRow(await supabaseClient.from('calendars').update({name:newName.trim()}).eq('id',id).select('id').single());
                 await loadCalendars();
-            }
-        }
+            } catch(e) { fail('重新命名失敗',e); } finally { window.hideLoading(); }
+        };
 
         window.deleteCalendar = async function(id) {
-            if (myCalendars.length <= 1) return alert('必須保留至少一個行事曆！');
-            if (confirm('確定要永久刪除此行事曆及裡面所有行程嗎？') && supabaseClient) {
-                window.showLoading();
-                await supabaseClient.from('calendars').delete().eq('id', id);
-                if (currentCalendarId === id) currentCalendarId = myCalendars.find(c => c.id !== id)?.id;
+            if (!myCalendars.some(c=>c.id===id && c.role==='owner')) return alert('沒有操作權限');
+            if (myCalendars.length<=1) return alert('必須保留至少一個行事曆！');
+            if (!confirm('確定要永久刪除此行事曆及裡面所有行程嗎？')) return;
+            window.showLoading();
+            try {
+                mutationRow(await supabaseClient.from('calendars').delete().eq('id',id).select('id').single());
+                if(currentCalendarId===id) currentCalendarId=null;
                 await loadCalendars();
-            }
-        }
+            } catch(e) { fail('刪除行事曆失敗',e); } finally { window.hideLoading(); }
+        };
 
         window.switchCalendar = function(calId) {
-            if (isEditingCalendars) return;
-            currentCalendarId = calId;
-            window.renderCalendarListUI();
+            if (isEditingCalendars || tripBusy || shoppingBusy || !myCalendars.some(c=>c.id===calId)) return;
+            currentCalendarId=calId;
+            trips=[];shoppingItems=[];shoppingVersion=0;
+            window.closeEventPopover();
+            window.renderCalendarListUI();window.renderCurrentView();window.renderUpcoming();window.renderShoppingList();
             window.showLoading();
             fetchTrips();
-        }
+        };
 
         window.renderCalendarListUI = function() {
             const listEl = document.getElementById('my-calendars-list');
             if(!listEl) return;
             listEl.innerHTML = myCalendars.map(cal => `
                 <div class="flex items-center px-3 py-2 rounded-xl transition-colors ${cal.id === currentCalendarId ? 'bg-[#4F97E9]/10 border border-[#4F97E9]/20' : 'hover:bg-slate-50 border border-transparent'}">
-                    <div class="flex-1 flex items-center cursor-pointer min-w-0" onclick="window.switchCalendar(${jsArg(cal.id)})">
+                    <div class="flex-1 flex items-center cursor-pointer min-w-0" data-calendar-id="${escapeHtml(cal.id)}" onclick="window.switchCalendar(this.dataset.calendarId)">
                         <div class="w-2.5 h-2.5 rounded-full flex-shrink-0 mr-3 ${cal.id === currentCalendarId ? 'bg-[#4F97E9]' : 'bg-slate-300'}"></div>
                         <span class="truncate text-[14px] font-bold ${cal.id === currentCalendarId ? 'text-[#4F97E9]' : 'text-[#2C2C54]'}">${escapeHtml(cal.name)}</span>
                     </div>
                     ${isEditingCalendars && cal.role === 'owner' ? `
                         <div class="flex items-center gap-2 text-slate-400 ml-2 flex-shrink-0">
-                            <i class="fa-solid fa-pen text-[11px] cursor-pointer hover:text-[#4F97E9]" onclick="window.renameCalendar(${jsArg(cal.id)})"></i>
-                            <i class="fa-solid fa-trash text-[11px] cursor-pointer hover:text-red-500" onclick="window.deleteCalendar(${jsArg(cal.id)})"></i>
+                            <i class="fa-solid fa-pen text-[11px] cursor-pointer hover:text-[#4F97E9]" data-calendar-id="${escapeHtml(cal.id)}" onclick="window.renameCalendar(this.dataset.calendarId)"></i>
+                            <i title="管理成員" class="fa-solid fa-users text-[11px] cursor-pointer hover:text-[#4F97E9]" data-calendar-id="${escapeHtml(cal.id)}" onclick="window.manageCalendarMembers(this.dataset.calendarId)"></i>
+                            <i class="fa-solid fa-trash text-[11px] cursor-pointer hover:text-red-500" data-calendar-id="${escapeHtml(cal.id)}" onclick="window.deleteCalendar(this.dataset.calendarId)"></i>
                         </div>
-                    ` : ''}
+                    ` : isEditingCalendars && cal.role==='member' ? `<button class="text-xs text-slate-500" data-calendar-id="${escapeHtml(cal.id)}" onclick="window.leaveCalendar(this.dataset.calendarId)">離開</button>` : ''}
                 </div>
             `).join('');
         }
@@ -667,13 +786,16 @@
         // ==================== 行程系統 ====================
         async function fetchTrips() {
             if (!currentCalendarId || !supabaseClient) return window.hideLoading();
+            const calendarId=currentCalendarId, sequence=++fetchSequence;
             try {
-                const { data, error } = await supabaseClient.from('trips').select('*').eq('calendar_id', currentCalendarId);
-                if (error) throw error;
-                const allRawTrips = data || [];
+                const data=checked(await supabaseClient.from('trips').select('*').eq('calendar_id',calendarId));
+                if (sequence!==fetchSequence || calendarId!==currentCalendarId) return;
+                const allRawTrips=data || [];
+                shoppingVersion=0;
                 
                 const shoppingTrip = allRawTrips.find(t => t.title === '___SYSTEM_SHOPPING_LIST___');
                 if (shoppingTrip) {
+                    shoppingVersion=Number(shoppingTrip.shopping_version || 0);
                     try {
                         const parsed = JSON.parse(shoppingTrip.description);
                         shoppingItems = Array.isArray(parsed) ? parsed.filter(item => item && typeof item === 'object').map(item => ({
@@ -702,8 +824,10 @@
                     color: safeColor(t.color)
                 }));
             } catch(e) {
-                console.error("Fetch trips error:", e);
-                trips = [];
+                if (sequence!==fetchSequence || calendarId!==currentCalendarId) return;
+                fail('行程載入失敗',e);
+                // Keep last known state only for the same calendar; no false empty response.
+                window.hideLoading(); return;
             }
             
             window.hideLoading();
@@ -758,11 +882,11 @@
                     dateDisplay += ` ~ ${endParts[1]}/${endParts[2]}`;
                 }
                 return `
-                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg" onclick="window.handleEditClickFromList(event, ${jsArg(t.id)})">
+                <div class="flex items-start gap-x-2.5 py-1.5 pl-2 cursor-pointer hover:bg-slate-50 transition rounded-lg" data-trip-id="${escapeHtml(t.id)}" onclick="window.handleEditClickFromList(event, this.dataset.tripId)">
                     <div class="w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5" style="background:${safeColor(t.color, '#EF8275')}"></div>
                     <div class="flex-col min-w-0 leading-tight flex">
                         <span class="font-bold truncate text-[#2C2C54] text-[13px]">${escapeHtml(t.title)}</span>
-                        <span class="text-[11px] font-medium text-slate-400 mt-0.5">${dateDisplay} ${escapeHtml(t.startTime || '')}</span>
+                        <span class="text-[11px] font-medium text-slate-400 mt-0.5">${escapeHtml(dateDisplay)} ${escapeHtml(t.startTime || '')}</span>
                     </div>
                 </div>
                 `;
@@ -776,13 +900,12 @@
         }
 
         window.toggleShoppingItemStatus = async function(id) {
-            const item = shoppingItems.find(i => i.id == id);
-            if (item) {
-                item.checked = !item.checked;
-                window.renderShoppingList(); 
-                await window.saveShoppingListToDB(); 
-            }
-        }
+            if (shoppingBusy) return;
+            const item=shoppingItems.find(i=>i.id===id);
+            if (!item) return;
+            const items=shoppingItems.map(i=>i.id===id?{...i,checked:!i.checked}:{...i});
+            await window.saveShoppingListToDB(items,{calendarId:currentCalendarId,version:shoppingVersion});
+        };
 
         window.renderShoppingList = function() {
             const container = document.getElementById('shopping-list');
@@ -805,7 +928,7 @@
             const limit = isShoppingExpanded ? shoppingItems.length : 3;
 
             container.innerHTML = shoppingItems.slice(0, limit).map(item => `
-                <div class="flex items-start gap-3 py-2 cursor-pointer hover:bg-slate-50 rounded-lg px-2 transition border-b border-slate-100 last:border-0" onclick="window.toggleShoppingItemStatus(${jsArg(item.id)})">
+                <div class="flex items-start gap-3 py-2 cursor-pointer hover:bg-slate-50 rounded-lg px-2 transition border-b border-slate-100 last:border-0" data-shopping-id="${escapeHtml(item.id)}" onclick="window.toggleShoppingItemStatus(this.dataset.shoppingId)">
                     <div class="w-4 h-4 rounded-full border ${item.checked ? 'bg-[#4F97E9] border-[#4F97E9]' : 'border-slate-300'} flex items-center justify-center flex-shrink-0 mt-[2px] transition-colors">
                         ${item.checked ? '<i class="fa-solid fa-check text-white text-[9px]"></i>' : ''}
                     </div>
@@ -818,6 +941,8 @@
         }
 
         window.openShoppingModal = function() {
+            if (!currentCalendarId || shoppingBusy) return;
+            shoppingModalContext={calendarId:currentCalendarId,version:shoppingVersion};
             const list = document.getElementById('shopping-edit-list');
             if(list) list.innerHTML = '';
             if (shoppingItems.length === 0) {
@@ -843,7 +968,7 @@
         window.addShoppingItemInput = function(item = null) {
             const list = document.getElementById('shopping-edit-list');
             if(!list) return;
-            const id = item ? item.id : Date.now() + Math.random().toString(36).substr(2, 9);
+            const id = item ? item.id : crypto.randomUUID();
             const title = item ? item.title : '';
             const subtext = item ? item.subtext : '';
             const checked = item ? item.checked : false;
@@ -865,45 +990,35 @@
             list.appendChild(row);
         }
 
-        window.saveShoppingListToDB = async function() {
-            if (!currentCalendarId || !supabaseClient) return;
-            const listString = JSON.stringify(shoppingItems);
+        window.saveShoppingListToDB = async function(items,context) {
+            if (shoppingBusy || !context || context.calendarId!==currentCalendarId || !supabaseClient) return false;
+            shoppingBusy=true;window.showLoading();
             try {
-                const { data } = await supabaseClient.from('trips').select('id').eq('calendar_id', currentCalendarId).eq('title', '___SYSTEM_SHOPPING_LIST___').single();
-                if (data) {
-                    await supabaseClient.from('trips').update({ description: listString }).eq('id', data.id);
-                } else {
-                    const dbData = {
-                        calendar_id: currentCalendarId,
-                        title: '___SYSTEM_SHOPPING_LIST___',
-                        start_date: formatLocalDate(new Date()),
-                        end_date: formatLocalDate(new Date()),
-                        description: listString,
-                        color: '#FFFFFF',
-                        created_by: currentUser.id
-                    };
-                    await supabaseClient.from('trips').insert(dbData);
-                }
-            } catch(e) {}
-            await fetchTrips(); 
-        }
+                const result=checked(await supabaseClient.rpc('calendar_shopping_save',{
+                    p_calendar:context.calendarId,p_expected_version:context.version,p_items:items
+                }));
+                if (!Number.isSafeInteger(Number(result)) || Number(result)<=context.version) throw new Error('清單更新沒有回傳新版本');
+                shoppingVersion=Number(result);shoppingItems=items;
+                window.renderShoppingList();
+                await fetchTrips();
+                return true;
+            } catch(e) {
+                fail('購物清單儲存失敗',e);
+                if(e?.code==='40001' || String(e?.message||'').includes('shopping_conflict')) await fetchTrips();
+                return false;
+            } finally { shoppingBusy=false;window.hideLoading(); }
+        };
 
         window.saveShoppingList = async function() {
-            window.showLoading();
-            const rows = document.querySelectorAll('.shopping-item-row');
-            shoppingItems = Array.from(rows).map(row => {
-                const titleInput = row.querySelector('.item-title').value.trim();
-                if (!titleInput) return null;
-                return {
-                    id: row.dataset.id || Date.now() + Math.random().toString(36).substr(2, 9),
-                    title: titleInput,
-                    subtext: row.querySelector('.item-subtext').value.trim(),
-                    checked: row.dataset.checked === 'true'
-                };
-            }).filter(item => item !== null);
-            await window.saveShoppingListToDB(); 
-            window.closeShoppingModal();
-        }
+            if (!shoppingModalContext || shoppingModalContext.calendarId!==currentCalendarId) return alert('行事曆已切換，請重新開啟購物清單');
+            const rows=document.querySelectorAll('.shopping-item-row');
+            const items=Array.from(rows).map(row=>{
+                const title=row.querySelector('.item-title').value.trim();
+                if (!title) return null;
+                return {id:row.dataset.id || crypto.randomUUID(),title,subtext:row.querySelector('.item-subtext').value.trim(),checked:row.dataset.checked==='true'};
+            }).filter(Boolean);
+            if (await window.saveShoppingListToDB(items,shoppingModalContext)) window.closeShoppingModal();
+        };
 
         // ==================== 復活節高斯演算法 ====================
         function getEaster(year) {
@@ -1271,7 +1386,7 @@
                         const margin = isEnd ? '0 1px' : '0 0 0 1px';
                         const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all event-pill';
 
-                        dayPills += `<div data-trip-id="${escapeHtml(evt.id)}" onmouseenter="window.highlightTrip(${jsArg(evt.id)})" onmouseleave="window.unhighlightTrip(${jsArg(evt.id)})" onclick="window.handlePopoverClick(event, ${jsArg(evt.id)})" class="text-[9px] md:text-[11px] px-1.5 font-bold cursor-pointer truncate mb-[2px] transition-all duration-200 ${hoverEffect}" style="background:${safeColor(evt.color, '#EF8275')}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? escapeHtml(evt.title) : '<span class="opacity-0 pointer-events-none">'+escapeHtml(evt.title)+'</span>'}</div>`;
+                        dayPills += `<div data-trip-id="${escapeHtml(evt.id)}" onmouseenter="window.highlightTrip(this.dataset.tripId)" onmouseleave="window.unhighlightTrip(this.dataset.tripId)" onclick="window.handlePopoverClick(event, this.dataset.tripId)" class="text-[9px] md:text-[11px] px-1.5 font-bold cursor-pointer truncate mb-[2px] transition-all duration-200 ${hoverEffect}" style="background:${safeColor(evt.color, '#EF8275')}; color:#fff; height:18px; line-height:18px; width:${width}; margin:${margin}; ${br} position:relative; z-index:10;">${isStart ? escapeHtml(evt.title) : '<span class="opacity-0 pointer-events-none">'+escapeHtml(evt.title)+'</span>'}</div>`;
                     } else {
                         dayPills += `<div style="height:18px; margin-bottom:2px; pointer-events:none;"></div>`;
                     }
@@ -1279,7 +1394,7 @@
                 const holiday = window.getHoliday(dateStr);
                 if(holiday) dayPills = `<div class="text-[9px] md:text-[11px] px-1 py-0.5 rounded text-white font-bold bg-[#F0958B] mb-[2px] truncate mx-1">${escapeHtml(holiday)}</div>` + dayPills;
 
-                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" onclick="window.handleCellClick(event, '${dateStr}')">${dayPills}</div>`;
+                allDayHTML += `<div class="border-r border-[#E8E3FF] pt-1 pb-1 overflow-visible cursor-pointer relative" data-date="${escapeHtml(dateStr)}" onclick="window.handleCellClick(event, this.dataset.date)">${dayPills}</div>`;
             });
 
             const timeLabels = [];
@@ -1304,7 +1419,7 @@
                     <div class="grid grid-cols-[35px_repeat(7,1fr)] md:grid-cols-[60px_repeat(7,1fr)] relative min-h-[1440px] w-full">
                         <div class="bg-slate-50 relative z-10">${timeLabels.join('')}</div>
                         ${dates.map(dateStr => `
-                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" onclick="window.handleCellClick(event, '${dateStr}')">
+                            <div class="border-r border-[#E8E3FF] time-grid-bg relative cursor-pointer group" data-date="${escapeHtml(dateStr)}" onclick="window.handleCellClick(event, this.dataset.date)">
                                 ${window.generateTimeTripsHTML(dateStr)}
                             </div>
                         `).join('')}
@@ -1324,7 +1439,7 @@
                 const top = h * 60 + m;
                 const hoverEffect = 'hover:shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:brightness-95 hover:z-50 hover:-translate-y-px transition-all event-pill';
                 return `
-                    <div data-trip-id="${escapeHtml(t.id)}" onmouseenter="window.highlightTrip(${jsArg(t.id)})" onmouseleave="window.unhighlightTrip(${jsArg(t.id)})" onclick="window.handlePopoverClick(event, ${jsArg(t.id)})" 
+                    <div data-trip-id="${escapeHtml(t.id)}" onmouseenter="window.highlightTrip(this.dataset.tripId)" onmouseleave="window.unhighlightTrip(this.dataset.tripId)" onclick="window.handlePopoverClick(event, this.dataset.tripId)" 
                          class="absolute left-0.5 right-0.5 md:left-1 md:right-1 rounded p-0.5 md:p-1.5 text-white text-[8px] md:text-[11px] font-bold leading-tight cursor-pointer overflow-hidden transition-all duration-200 ${hoverEffect}" 
                          style="top: ${top}px; height: 50px; background: ${safeColor(t.color)}; z-index: 15;">
                         ${escapeHtml(t.title)}<br><span class="opacity-80">${escapeHtml(t.startTime)}</span>
@@ -1403,7 +1518,7 @@
                 list.innerHTML = '<div class="text-center text-slate-400 mt-10 font-bold">目前無行程</div>';
             } else {
                 list.innerHTML = dayTrips.map(t => `
-                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] hover:shadow-md transition-all hover:-translate-y-[1px]" onclick="window.handleEditClickFromList(event, ${jsArg(t.id)})">
+                    <div class="bg-white border border-[#E8E3FF] rounded-2xl p-4 shadow-sm relative cursor-pointer hover:border-[#4F97E9] hover:shadow-md transition-all hover:-translate-y-[1px]" data-trip-id="${escapeHtml(t.id)}" onclick="window.handleEditClickFromList(event, this.dataset.tripId)">
                         <div class="w-2 h-full absolute left-0 top-0 rounded-l-2xl" style="background:${safeColor(t.color)}"></div>
                         <div class="font-bold text-[#2C2C54] text-[16px] pl-3">${escapeHtml(t.title)}</div>
                         ${t.startTime ? `<div class="text-[13px] text-slate-500 font-medium pl-3 mt-1.5 flex items-center gap-1.5"><i class="fa-regular fa-clock"></i>${escapeHtml(t.startTime)}${t.endTime ? ' - '+escapeHtml(t.endTime) : ''}</div>` : ''}
@@ -1489,17 +1604,19 @@
         }
 
         window.deletePopoverTrip = async function() {
-            if (!currentPopoverTrip || !supabaseClient) return;
-            if (confirm('確定要永久刪除此行程嗎？')) {
-                window.showLoading();
-                await supabaseClient.from('trips').delete().eq('id', currentPopoverTrip.id);
-                window.closeEventPopover();
-                fetchTrips();
-            }
-        }
+            if (!currentPopoverTrip || !supabaseClient || tripBusy || !confirm('確定要永久刪除此行程嗎？')) return;
+            const id=currentPopoverTrip.id, calendarId=currentCalendarId;
+            tripBusy=true;window.showLoading();
+            try {
+                mutationRow(await supabaseClient.from('trips').delete().eq('id',id).eq('calendar_id',calendarId).select('id').single());
+                window.closeEventPopover();await fetchTrips();
+            } catch(e) { fail('刪除行程失敗',e); } finally { tripBusy=false;window.hideLoading(); }
+        };
 
         // ==================== 表單彈窗管理 ====================
         window.openTripModal = function(trip = null, prefillDate = null) {
+            if (tripBusy || !currentCalendarId || !currentUser) return;
+            tripModalCalendar=currentCalendarId;
             const modal = document.getElementById('trip-modal');
             const form = document.getElementById('trip-form');
             if(!modal || !form) return;
@@ -1701,12 +1818,13 @@
         }
 
         window.deleteTrip = async function() {
-            if (!editingTripId || !confirm('確定要永久刪除此行程嗎？') || !supabaseClient) return;
-            window.showLoading();
-            await supabaseClient.from('trips').delete().eq('id', editingTripId);
-            window.closeTripModal();
-            fetchTrips();
-        }
+            if (tripBusy || !editingTripId || !supabaseClient || tripModalCalendar!==currentCalendarId || !confirm('確定要永久刪除此行程嗎？')) return;
+            tripBusy=true; window.showLoading();
+            try {
+                mutationRow(await supabaseClient.from('trips').delete().eq('id',editingTripId).eq('calendar_id',tripModalCalendar).select('id').single());
+                window.closeTripModal(); await fetchTrips();
+            } catch(e) { fail('刪除行程失敗',e); } finally { tripBusy=false;window.hideLoading(); }
+        };
 
         // ==================== 表單監聽 ====================
         document.addEventListener('DOMContentLoaded', async () => {
@@ -1715,99 +1833,59 @@
                 form.addEventListener('submit', async function(e) {
                     e.preventDefault();
                     if (!currentCalendarId || !currentUser || !supabaseClient) return alert('請先登入');
-                    
+                    if (tripBusy) return;
+                    if (tripModalCalendar!==currentCalendarId) return alert('行事曆已切換，請重新開啟表單');
+                    tripBusy=true;
                     try {
                         window.showLoading();
-                        const startDateVal = document.getElementById('start-date').value;
-                        const endDateVal = document.getElementById('end-date').value || startDateVal;
-                        if (!startDateVal || endDateVal < startDateVal) throw new Error('結束日期不可早於開始日期');
-                        const startTimeVal = document.getElementById('start-time').value;
-                        const endTimeVal = document.getElementById('end-time').value;
-                        if (startDateVal === endDateVal && startTimeVal && endTimeVal && endTimeVal <= startTimeVal) throw new Error('結束時間必須晚於開始時間');
-                        
-                        const checkedRepeat = document.querySelector('.repeat-checkbox:checked');
-                        const repeatType = checkedRepeat ? checkedRepeat.value : 'none';
-
-                        const baseTrip = {
-                            calendar_id: currentCalendarId, 
-                            title: document.getElementById('trip-title').value.trim(),
-                            start_time: document.getElementById('start-time').value || null,
-                            end_time: document.getElementById('end-time').value || null,
-                            location: document.getElementById('location').value.trim(),
-                            description: document.getElementById('trip-desc').value.trim(),
-                            color: selectedColor, 
-                            created_by: currentUser.id
-                        };
-
+                        const startDateVal=document.getElementById('start-date').value;
+                        const endDateVal=document.getElementById('end-date').value || startDateVal;
+                        if (!startDateVal || endDateVal<startDateVal) throw new Error('結束日期不可早於開始日期');
+                        const startTimeVal=document.getElementById('start-time').value;
+                        const endTimeVal=document.getElementById('end-time').value;
+                        if (startDateVal===endDateVal && startTimeVal && endTimeVal && endTimeVal<=startTimeVal) throw new Error('結束時間必須晚於開始時間');
+                        const title=document.getElementById('trip-title').value.trim();
+                        if(!title || title===SHOPPING_TITLE || title.length>300) throw new Error('行程名稱無效');
+                        const repeatType=document.querySelector('.repeat-checkbox:checked')?.value || 'none';
+                        const baseTrip={title,start_time:startTimeVal || null,end_time:endTimeVal || null,
+                            location:document.getElementById('location').value.trim(),
+                            description:document.getElementById('trip-desc').value.trim(),color:safeColor(selectedColor)};
                         if (editingTripId) {
-                            await supabaseClient.from('trips').update({
-                                ...baseTrip,
-                                start_date: startDateVal,
-                                end_date: endDateVal
-                            }).eq('id', editingTripId);
+                            // Preserve original creator and event calendar.
+                            mutationRow(await supabaseClient.from('trips').update({...baseTrip,start_date:startDateVal,end_date:endDateVal})
+                                .eq('id',editingTripId).eq('calendar_id',tripModalCalendar).select('id').single());
                         } else {
-                            if (repeatType === 'none') {
-                                await supabaseClient.from('trips').insert({
-                                    ...baseTrip,
-                                    start_date: startDateVal,
-                                    end_date: endDateVal
-                                });
-                            } else {
-                                const endType = document.getElementById('repeat-end-type').value;
-                                let currentStart = new Date(startDateVal + 'T00:00:00');
-                                let currentEnd = new Date(endDateVal + 'T00:00:00');
-                                let count = 0;
-                                let maxCount = 100; 
-                                let tripsToInsert = [];
-                                
-                                if (endType === 'count') {
-                                    maxCount = Math.min(Math.max(parseInt(document.getElementById('repeat-count').value) || 1, 1), 365);
-                                } else if (endType === 'forever') {
-                                    if (repeatType === 'daily') maxCount = 365; 
-                                    if (repeatType === 'weekly') maxCount = 156; 
-                                    if (repeatType === 'monthly') maxCount = 60; 
-                                    if (repeatType === 'yearly') maxCount = 10;  
+                            const creation={...baseTrip,calendar_id:tripModalCalendar,created_by:currentUser.id};
+                            const rows=[];
+                            if (repeatType==='none') rows.push({...creation,start_date:startDateVal,end_date:endDateVal});
+                            else {
+                                const endType=document.getElementById('repeat-end-type').value;
+                                let maxCount=100;
+                                if(endType==='count') maxCount=Math.min(Math.max(parseInt(document.getElementById('repeat-count').value)||1,1),365);
+                                else if(endType==='forever') {
+                                    maxCount=({daily:365,weekly:156,monthly:60,yearly:10})[repeatType] || 100;
+                                    if(!confirm('永久重複會預先建立 '+maxCount+' 筆行程。確定繼續？')) return;
+                                } else if(endType==='until_date') {
+                                    const end=document.getElementById('repeat-until-date').value;
+                                    if (!end || end<startDateVal) throw new Error('重複結束日期無效');
+                                    maxCount=365;
+                                    if(recurrenceAt(startDateVal,repeatType,maxCount)<=end) throw new Error('重複行程一次最多 365 筆，請縮短日期範圍。');
                                 }
-                                
-                                let untilDate = endType === 'until_date' && document.getElementById('repeat-until-date').value 
-                                    ? new Date(document.getElementById('repeat-until-date').value + 'T00:00:00') 
-                                    : new Date('2100-01-01T00:00:00');
-                                
-                                while (count < maxCount && currentStart <= untilDate) {
-                                    tripsToInsert.push({
-                                        ...baseTrip,
-                                        start_date: formatDateLocal(currentStart),
-                                        end_date: formatDateLocal(currentEnd)
-                                    });
-                                    
-                                    if (repeatType === 'daily') {
-                                        currentStart.setDate(currentStart.getDate() + 1);
-                                        currentEnd.setDate(currentEnd.getDate() + 1);
-                                    } else if (repeatType === 'weekly') {
-                                        currentStart.setDate(currentStart.getDate() + 7);
-                                        currentEnd.setDate(currentEnd.getDate() + 7);
-                                    } else if (repeatType === 'monthly' || repeatType === 'yearly') {
-                                        const monthsToAdd = repeatType === 'monthly' ? 1 : 12;
-                                        [currentStart, currentEnd].forEach(dateObj => {
-                                            const originalDay = dateObj.getDate();
-                                            dateObj.setDate(1);
-                                            dateObj.setMonth(dateObj.getMonth() + monthsToAdd);
-                                            const lastDay = new Date(dateObj.getFullYear(), dateObj.getMonth() + 1, 0).getDate();
-                                            dateObj.setDate(Math.min(originalDay, lastDay));
-                                        });
-                                    }
-                                    count++;
+                                const until=endType==='until_date'?document.getElementById('repeat-until-date').value:'2100-01-01';
+                                for(let i=0;i<maxCount;i++) {
+                                    const start=recurrenceAt(startDateVal,repeatType,i);
+                                    if(start>until) break;
+                                    rows.push({...creation,start_date:start,end_date:recurrenceAt(endDateVal,repeatType,i)});
                                 }
-                                await supabaseClient.from('trips').insert(tripsToInsert);
                             }
+                            if (!rows.length) throw new Error('沒有可儲存的行程');
+                            const inserted=mutationRow(await supabaseClient.from('trips').insert(rows).select('id'));
+                            if(!Array.isArray(inserted) || inserted.length!==rows.length) throw new Error('行程數量未正確回傳，請重新整理確認');
                         }
-                        
                         window.closeTripModal();
                         await fetchTrips();
-                    } catch (error) {
-                        window.hideLoading();
-                        alert('儲存失敗：' + error.message);
-                    }
+                    } catch(error) { fail('儲存失敗',error); }
+                    finally {tripBusy=false;window.hideLoading();}
                 });
             }
 
@@ -1838,3 +1916,4 @@
     </script>
 </body>
 </html>
+
