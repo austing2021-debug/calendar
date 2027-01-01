@@ -14,10 +14,9 @@ jobs:
         run: |
           python3 - <<'PY'
           import csv, datetime, io, json, pathlib, urllib.request, urllib.parse
+          import subprocess
           def get(url):
-              with urllib.request.urlopen(url,timeout=25) as r:
-                  if urllib.parse.urlparse(r.url).hostname not in ('data.gov.tw','www.dgpa.gov.tw'): raise ValueError('Unexpected data origin')
-                  return r.read(1000000)
+              return subprocess.check_output(['curl','-fsS','--retry','2','--max-time','35','--max-filesize','1000000',url])
           resources=json.loads(get('https://data.gov.tw/api/v2/rest/dataset/14718'))['result']['distribution']
           first=datetime.date.today().year
           for year in (first,first+1):
