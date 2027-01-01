@@ -1,0 +1,50 @@
+name: Refresh public Taiwan office calendar
+on:
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  holidays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Validate official calendars
+        run: |
+          python3 - <<'PY'
+          import csv, datetime, io, json, pathlib, urllib.request, urllib.parse
+          def get(url):
+              with urllib.request.urlopen(url,timeout=25) as r:
+                  if urllib.parse.urlparse(r.url).hostname not in ('data.gov.tw','www.dgpa.gov.tw'): raise ValueError('Unexpected data origin')
+                  return r.read(1000000)
+          resources=json.loads(get('https://data.gov.tw/api/v2/rest/dataset/14718'))['result']['distribution']
+          first=datetime.date.today().year
+          for year in (first,first+1):
+              link=next((x['resourceDownloadUrl'] for x in resources if x['resourceDescription'].startswith(str(year-1911)+'年') and 'google' not in x['resourceDescription'].lower() and any(f['name']=='西元日期' for f in x['resourceField'])),None)
+              if not link: continue
+              if not link.startswith('https://www.dgpa.gov.tw/'): raise ValueError('Unknown source')
+              raw=get(link)
+              try: data=raw.decode('utf-8-sig')
+              except UnicodeDecodeError: data=raw.decode('big5')
+              rows=list(csv.DictReader(io.StringIO(data)))
+              start=datetime.date(year,1,1)
+              if len(rows)!=(datetime.date(year+1,1,1)-start).days: raise ValueError('Incomplete calendar')
+              for i,x in enumerate(rows):
+                  if x['西元日期']!=(start+datetime.timedelta(days=i)).strftime('%Y%m%d') or x['是否放假'] not in ['0','2']: raise ValueError('Invalid calendar')
+              pathlib.Path(str(year)+'.csv').write_text(data,encoding='utf-8')
+          PY
+      - name: Store only validated public data on the holiday branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for f in 20[0-9][0-9].csv; do
+            test -f "$f" || continue
+            path="repos/$GITHUB_REPOSITORY/contents/office/$f"
+            sha=$(gh api "$path?ref=office-data" --jq .sha 2>/dev/null || true)
+            if [ "$sha" = "$(git hash-object "$f")" ]; then continue; fi
+            args=()
+            if [ -n "$sha" ]; then args+=(-f "sha=$sha"); fi
+            gh api --method PUT "$path" -f branch=office-data -f message="Update official $f" -f content="$(base64 -w0 "$f")" "${args[@]}" >/dev/null
+          done
